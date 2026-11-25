@@ -1,0 +1,399 @@
+{
+  "project": "Office Scam Simulator",
+  "tileSize": 16,
+  "mapDimensions": {
+    "cols": 22,
+    "rows": 14,
+    "nativeWidth": 352,
+    "nativeHeight": 224,
+    "scale": 3
+  },
+  "totalAssets": 33,
+  "tilesetIndices": {
+    "0": {
+      "col": 0,
+      "row": 0,
+      "name": "carpet_a"
+    },
+    "1": {
+      "col": 1,
+      "row": 0,
+      "name": "carpet_b"
+    },
+    "2": {
+      "col": 2,
+      "row": 0,
+      "name": "carpet_top_shadow"
+    },
+    "3": {
+      "col": 3,
+      "row": 0,
+      "name": "boss_wood_a"
+    },
+    "4": {
+      "col": 4,
+      "row": 0,
+      "name": "boss_wood_b"
+    },
+    "5": {
+      "col": 5,
+      "row": 0,
+      "name": "boss_wood_top_shadow"
+    },
+    "6": {
+      "col": 6,
+      "row": 0,
+      "name": "hallway_tile"
+    },
+    "7": {
+      "col": 7,
+      "row": 0,
+      "name": "door_threshold"
+    },
+    "8": {
+      "col": 0,
+      "row": 1,
+      "name": "north_wall_upper"
+    },
+    "9": {
+      "col": 1,
+      "row": 1,
+      "name": "north_wall_upper_left_shade"
+    },
+    "10": {
+      "col": 2,
+      "row": 1,
+      "name": "boss_north_wall_upper"
+    },
+    "11": {
+      "col": 3,
+      "row": 1,
+      "name": "boss_north_wall_upper_left_shade"
+    },
+    "16": {
+      "col": 0,
+      "row": 2,
+      "name": "north_wall_lower_baseboard"
+    },
+    "17": {
+      "col": 1,
+      "row": 2,
+      "name": "north_wall_lower_outlet"
+    },
+    "18": {
+      "col": 2,
+      "row": 2,
+      "name": "north_wall_lower_left_shade"
+    },
+    "19": {
+      "col": 3,
+      "row": 2,
+      "name": "boss_north_wall_lower_wainscot"
+    },
+    "20": {
+      "col": 4,
+      "row": 2,
+      "name": "boss_north_wall_lower_left_shade"
+    },
+    "24": {
+      "col": 0,
+      "row": 3,
+      "name": "wall_solid_fill"
+    },
+    "25": {
+      "col": 1,
+      "row": 3,
+      "name": "wall_outer_top"
+    },
+    "26": {
+      "col": 2,
+      "row": 3,
+      "name": "wall_outer_bottom"
+    },
+    "27": {
+      "col": 3,
+      "row": 3,
+      "name": "wall_outer_left"
+    },
+    "28": {
+      "col": 4,
+      "row": 3,
+      "name": "wall_outer_right"
+    },
+    "29": {
+      "col": 5,
+      "row": 3,
+      "name": "wall_divider_vertical"
+    },
+    "30": {
+      "col": 6,
+      "row": 3,
+      "name": "wall_corner_tl"
+    },
+    "31": {
+      "col": 7,
+      "row": 3,
+      "name": "wall_corner_tr"
+    },
+    "32": {
+      "col": 0,
+      "row": 4,
+      "name": "wall_corner_bl"
+    },
+    "33": {
+      "col": 1,
+      "row": 4,
+      "name": "wall_corner_br"
+    },
+    "34": {
+      "col": 2,
+      "row": 4,
+      "name": "wall_tjunc_top"
+    },
+    "35": {
+      "col": 3,
+      "row": 4,
+      "name": "wall_tjunc_bottom"
+    },
+    "36": {
+      "col": 4,
+      "row": 4,
+      "name": "wall_door_cap_top"
+    },
+    "37": {
+      "col": 5,
+      "row": 4,
+      "name": "wall_door_cap_bottom"
+    },
+    "38": {
+      "col": 6,
+      "row": 4,
+      "name": "wall_entrance_cap_left"
+    },
+    "39": {
+      "col": 7,
+      "row": 4,
+      "name": "wall_entrance_cap_right"
+    },
+    "40": {
+      "col": 0,
+      "row": 5,
+      "name": "boss_door_floor_top"
+    },
+    "41": {
+      "col": 1,
+      "row": 5,
+      "name": "boss_door_floor_bottom"
+    },
+    "42": {
+      "col": 2,
+      "row": 5,
+      "name": "entrance_floor_left"
+    },
+    "43": {
+      "col": 3,
+      "row": 5,
+      "name": "entrance_floor_right"
+    }
+  },
+  "assets": [
+    {
+      "path": "assets/tilesets/office_tileset.png",
+      "width": 128,
+      "height": 128,
+      "category": "tilesets"
+    },
+    {
+      "path": "assets/sprites/char_player.png",
+      "width": 64,
+      "height": 128,
+      "category": "sprites"
+    },
+    {
+      "path": "assets/sprites/char_boss.png",
+      "width": 64,
+      "height": 128,
+      "category": "sprites"
+    },
+    {
+      "path": "assets/sprites/char_coworker_f.png",
+      "width": 64,
+      "height": 128,
+      "category": "sprites"
+    },
+    {
+      "path": "assets/sprites/char_coworker_m.png",
+      "width": 64,
+      "height": 128,
+      "category": "sprites"
+    },
+    {
+      "path": "assets/props/office/desk_player_active.png",
+      "width": 32,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/desk_player_locked.png",
+      "width": 32,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/desk_cubicle_cluster.png",
+      "width": 64,
+      "height": 64,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/chair_office.png",
+      "width": 64,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/wall_whiteboard.png",
+      "width": 48,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/wall_clock.png",
+      "width": 16,
+      "height": 16,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/wall_corkboard.png",
+      "width": 48,
+      "height": 24,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_printer.png",
+      "width": 32,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_plant.png",
+      "width": 16,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_bookshelf.png",
+      "width": 48,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_filing_cabinet.png",
+      "width": 24,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_water_cooler.png",
+      "width": 16,
+      "height": 32,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_trash_bin.png",
+      "width": 16,
+      "height": 16,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/office/prop_shredder.png",
+      "width": 16,
+      "height": 24,
+      "category": "props/office"
+    },
+    {
+      "path": "assets/props/boss/boss_desk.png",
+      "width": 64,
+      "height": 32,
+      "category": "props/boss"
+    },
+    {
+      "path": "assets/props/boss/boss_chair.png",
+      "width": 24,
+      "height": 32,
+      "category": "props/boss"
+    },
+    {
+      "path": "assets/props/boss/boss_rug.png",
+      "width": 64,
+      "height": 48,
+      "category": "props/boss"
+    },
+    {
+      "path": "assets/props/boss/boss_safe.png",
+      "width": 24,
+      "height": 32,
+      "category": "props/boss"
+    },
+    {
+      "path": "assets/props/boss/boss_wall_frame.png",
+      "width": 32,
+      "height": 24,
+      "category": "props/boss"
+    },
+    {
+      "path": "assets/ui/icon_interact_e.png",
+      "width": 16,
+      "height": 16,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/icon_alert_boss.png",
+      "width": 16,
+      "height": 16,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/icon_arrow_right.png",
+      "width": 16,
+      "height": 16,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_boss_neutral.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_boss_happy.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_boss_angry.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_budi.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_sri.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    },
+    {
+      "path": "assets/ui/portrait_kevin.png",
+      "width": 64,
+      "height": 64,
+      "category": "ui"
+    }
+  ]
+}

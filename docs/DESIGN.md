@@ -136,23 +136,31 @@ Asset ini dipakai untuk *floating indicator* di dalam map Phaser 3 dan *avatar* 
 
 ## 5. Blueprint Layout Map Kantor (`22 x 14` Tiles)
 
-Sketsa grid ini memastikan seluruh properti yang digenerate memiliki penempatan proporsional antara **Area Kerja Utama (Kiri)** dan **Ruangan Bos (Kanan)**:
+Sketsa grid presisi **1 karakter = 1 tile (`16 x 16 px`)** dengan total **22 kolom × 14 baris**. Area Kerja Utama menempati kolom `1–13` (**13×10 tile**), dinding pemisah di kolom `14`, dan Ruangan Bos menempati kolom `15–20` (**6×10 tile**) agar cukup luas untuk meja eksekutif (`4×2`), karpet (`4×3`), brankas, dan ruang gerak pemain.
 
 ```text
-[W] = Outer Wall     [N] = North Wall      [D] = Doorway / Entrance
-[P] = Player Desk    [C] = Cubicle Desk    [B] = Boss Desk + Boss
-[.] = Office Carpet  [,] = Boss Wood Floor [O] = Decorative Props
+Legenda (1 karakter = 1 tile 16x16):
+[W] = Outer / Divider Wall   [N] = North Wall (2 tile)  [D] = Doorway (2 tile)
+[.] = Office Carpet          [,] = Boss Wood Floor      [G] = Boss Rug (4x3, walkable)
+[P] = Player Desk (2x2)      [C] = Cubicle Cluster(4x4) [R] = Printer/Photocopier (2x2)
+[B] = Boss Desk (4x2)        [K] = Boss + Chair (2x1)   [S] = Boss Safe (2x2)
+[T] = Trash Bin (1x1)        [O] = Props (Plant, Filing Cabinet, Shredder, Water Cooler)
 
-WWWWWWWWWWWWWWWWWWWWWWWW
-WN O  [WB] [CK] [CB] ONW  <-- Dinding Utara: Tanaman, Whiteboard, Jam, Corkboard, Rak Buku | Piagam Bos
-WN    . .  [PR] . .  ONW  <-- Mesin Fotokopi di tengah | Brankas Bos di kanan
-W . . C C . . . C C .W,W
-W . . C C . . . C C .W,W  <-- Klaster Kubikel Karyawan (Kiri) | Ruang Bos (Kanan)
-W . . C C . . . P P .W,W  <-- [P P] = Meja Pemain (Akses PC)  | [B B B] = Meja & Kursi Bos
-W . . . . . . . . . .D,W  <-- [D] Pintu penghubung terbuka lebar (2 tile) menuju Ruang Bos
-W . . . . . . . . . .D,W
-W O . . . . [TR] . O W,W  <-- Lemari Arsip (kiri), Tempat Sampah (tengah), Dispenser (kanan)
-WWWWWWWWWWDDWWWWWWWWWWWW  <-- Pintu Masuk Utama di bawah tengah
+Kolom: 0123456789012345678901
+Row 00: WWWWWWWWWWWWWWWWWWWWWW  <-- Dinding Luar Atas
+Row 01: WNNNNNNNNNNNNNWNNNNNNW  <-- Dinding Utara Atas (Whiteboard, Jam, Corkboard, Rak | Piagam Bos)
+Row 02: WNNNNNNNNNNNNNWNNNNNNW  <-- Dinding Utara Bawah (Baseboard)
+Row 03: WO...RR......OW,,,,SSW  <-- Tanaman, Printer (2x2) | Brankas Bos (2x2) di pojok kanan atas
+Row 04: W....RR.......W,,KKSSW  <-- Printer bawah | Kursi & NPC Bos di belakang meja
+Row 05: W..CCCC...PP..W,BBBB,W  <-- Klaster Kubikel (4x4) & Meja Pemain (2x2) | Meja Bos (4x2)
+Row 06: W..CCCC...PP..W,BBBB,W  <-- Zona Interaksi PC di depan/samping [PP]   | Meja Bos bawah
+Row 07: W..CCCC.......W,GGGG,W  <-- Klaster Kubikel | Karpet Bos (4x3) & Zona Interaksi Bos
+Row 08: W..CCCC.......D,GGGG,W  <-- [D] Pintu penghubung terbuka lebar (2 tile) ke Ruang Bos
+Row 09: W.............D,GGGG,W  <-- Akses langsung ke depan karpet & meja Bos
+Row 10: W.............W,,,,,,W  <-- Area jalan / ruang gerak lega
+Row 11: W.............W,,,,,,W
+Row 12: WOO...T.....OOW,,,,,OW  <-- Lemari Arsip + Shredder (kiri), Sampah, Dispenser | Tanaman
+Row 13: WWWWWWDDWWWWWWWWWWWWWW  <-- Pintu Masuk Utama (2 tile)
 ```
 
 ---

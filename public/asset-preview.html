@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Office Scam Simulator — 2D Pixel Art Asset & Map Previewer</title>
+  <style>
+    :root {
+      --bg: #161920;
+      --panel: #212631;
+      --panel-alt: #282e3c;
+      --border: #3a4254;
+      --text: #e8ecf4;
+      --muted: #9aa5b8;
+      --accent: #5998c5;
+      --yellow: #f2d661;
+      --red: #c43e3e;
+      --green: #48a868;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 2px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.3px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(72, 168, 104, 0.2);
+      border: 1px solid var(--green);
+      color: #82e6a0;
+    }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      color: var(--yellow);
+    }
+    .sub {
+      margin: 0 0 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    button, select {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.danger.active {
+      background: var(--red);
+      border-color: #e36b6b;
+    }
+    .canvas-wrap {
+      overflow-x: auto;
+      background: #0f1117;
+      border: 2px solid #28242c;
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+    }
+    canvas, img.pixel {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .hint-bar {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    kbd {
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-family: monospace;
+      color: var(--yellow);
+    }
+
+    /* Character Animator */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+    .char-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .char-card h3 {
+      margin: 0;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .char-dirs {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: repeating-conic-gradient(#2c3240 0% 25%, #232834 0% 50%) 50% / 16px 16px;
+      border-radius: 4px;
+      padding: 10px 6px;
+    }
+
+    /* Asset Gallery */
+    .bg-checker {
+      background: repeating-conic-gradient(#2e3545 0% 25%, #232834 0% 50%) 50% / 16px 16px;
+    }
+    .bg-carpet { background: #677685; }
+    .bg-light { background: #d9d5cc; }
+    .bg-dark { background: #14161d; }
+
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 12px;
+    }
+    .asset-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .asset-preview-box {
+      min-height: 110px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      overflow: auto;
+    }
+    .asset-meta {
+      font-size: 0.76rem;
+    }
+    .asset-meta code {
+      display: block;
+      color: #9bd2ff;
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .asset-meta span {
+      color: var(--muted);
+    }
+    .tileset-inspector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .tile-info {
+      font-family: monospace;
+      background: #14171f;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 6px;
+      min-width: 280px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Office Scam Simulator — 2D Pixel Art Asset &amp; Map Previewer</h1>
+      <div style="font-size:0.82rem;color:var(--muted);">
+        33/33 Assets • Base Tile 16×16 px • Map 22×14 Tiles (352×224 native → 1056×672 @ 3×) • Outline Locked #28242c
+      </div>
+    </div>
+    <span class="badge" id="load-status">Memuat 33 Asset...</span>
+  </header>
+
+  <main>
+    <!-- 1. LIVE 22x14 MAP SANDBOX -->
+    <section>
+      <h2>1. Live Blueprint Map Preview (22×14 Tile + Y-Sorting + Walk Test)</h2>
+      <p class="sub">
+        Simulasi langsung blueprint <code>DESIGN.md</code> Bagian 5. Gerakkan karakter pemain dengan keyboard untuk menguji <em>Y-sorting</em> di depan/belakang meja kubikel dan pintu Ruangan Bos.
+      </p>
+      <div class="toolbar">
+        <button id="btn-shift-active" class="active">Mode: Shift Aktif (PC Biru)</button>
+        <button id="btn-shift-locked" class="danger">Mode: Waktu Habis 00:00 (PC Merah + Alert Bos)</button>
+        <button id="btn-grid">Grid 16×16: OFF</button>
+        <button id="btn-hitbox">Hitbox Collision: OFF</button>
+        <button id="btn-ysort">Titik Anchor Y-Sort: OFF</button>
+        <label style="font-size:0.83rem;color:var(--muted);">
+          Skala Map:
+          <select id="map-scale">
+            <option value="2">2× (704×448)</option>
+            <option value="3" selected>3× Target Phaser (1056×672)</option>
+          </select>
+        </label>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="map-canvas" width="352" height="224" style="width:1056px;height:672px;"></canvas>
+      </div>
+      <div class="hint-bar">
+        <div>Kontrol Sandbox: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau <kbd>Arrow Keys</kbd> untuk jalan di dalam kantor.</div>
+        <div id="player-pos-readout">Posisi Player: Tile (9, 9)</div>
+      </div>
+    </section>
+
+    <!-- 2. SPRITESHEET ANIMATION PREVIEW -->
+    <section>
+      <h2>2. Character Spritesheet Walk Animator (64×128 px • 4 Arah × 4 Frame)</h2>
+      <p class="sub">Memastikan posisi pijakan kaki selaras di tiap sel <code>16×32 px</code> tanpa efek melompat-lompat.</p>
+      <div class="char-grid" id="char-animator-grid"></div>
+    </section>
+
+    <!-- 3. TILESET INDEX INSPECTOR -->
+    <section>
+      <h2>3. Tileset Inspector (<code>office_tileset.png</code> — 128×128 px / Grid 8×8)</h2>
+      <p class="sub">Arahkan kursor ke tile untuk melihat nomor indeks Phaser <code>tileIndex = row * 8 + col</code>.</p>
+      <div class="tileset-inspector">
+        <canvas id="tileset-canvas" width="384" height="384" style="border:2px solid #3a4254;cursor:crosshair;"></canvas>
+        <div class="tile-info" id="tile-hover-info">
+          Arahkan mouse ke atas gambar tileset di sebelah kiri...
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ALL 33 ASSETS GALLERY -->
+    <section>
+      <h2>4. Master Asset Inventory Checklist (33 File PNG)</h2>
+      <div class="toolbar">
+        <label style="font-size:0.83rem;color:var(--muted);">
+          Skala Preview:
+          <select id="gallery-scale">
+            <option value="1">1× (Native Pixel)</option>
+            <option value="2">2×</option>
+            <option value="3" selected>3× (Phaser Scale)</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label style="font-size:0.83rem;color:var(--muted);">
+          Background Transparansi:
+          <select id="gallery-bg">
+            <option value="bg-checker" selected>Checkerboard</option>
+            <option value="bg-carpet">Office Carpet (#677685)</option>
+            <option value="bg-light">North Wall Cream (#d9d5cc)</option>
+            <option value="bg-dark">Dark (#14161d)</option>
+          </select>
+        </label>
+        <label style="font-size:0.83rem;color:var(--muted);">
+          Filter Kategori:
+          <select id="gallery-filter">
+            <option value="all" selected>Semua (33)</option>
+            <option value="tilesets">Tilesets (1)</option>
+            <option value="sprites">Spritesheets (4)</option>
+            <option value="props/office">Props Office (14)</option>
+            <option value="props/boss">Props Boss (5)</option>
+            <option value="ui">UI &amp; Portraits (9)</option>
+          </select>
+        </label>
+      </div>
+      <div class="asset-grid" id="asset-gallery"></div>
+    </section>
+  </main>
+
+  <script>
+    const ASSETS = [
+      { key: "tileset", path: "./assets/tilesets/office_tileset.png", cat: "tilesets", w: 128, h: 128 },
+
+      { key: "char_player", path: "./assets/sprites/char_player.png", cat: "sprites", w: 64, h: 128 },
+      { key: "char_boss", path: "./assets/sprites/char_boss.png", cat: "sprites", w: 64, h: 128 },
+      { key: "char_coworker_f", path: "./assets/sprites/char_coworker_f.png", cat: "sprites", w: 64, h: 128 },
+      { key: "char_coworker_m", path: "./assets/sprites/char_coworker_m.png", cat: "sprites", w: 64, h: 128 },
+
+      { key: "desk_player_active", path: "./assets/props/office/desk_player_active.png", cat: "props/office", w: 32, h: 32 },
+      { key: "desk_player_locked", path: "./assets/props/office/desk_player_locked.png", cat: "props/office", w: 32, h: 32 },
+      { key: "desk_cubicle_cluster", path: "./assets/props/office/desk_cubicle_cluster.png", cat: "props/office", w: 64, h: 64 },
+      { key: "chair_office", path: "./assets/props/office/chair_office.png", cat: "props/office", w: 64, h: 32 },
+      { key: "wall_whiteboard", path: "./assets/props/office/wall_whiteboard.png", cat: "props/office", w: 48, h: 32 },
+      { key: "wall_clock", path: "./assets/props/office/wall_clock.png", cat: "props/office", w: 16, h: 16 },
+      { key: "wall_corkboard", path: "./assets/props/office/wall_corkboard.png", cat: "props/office", w: 48, h: 24 },
+      { key: "prop_printer", path: "./assets/props/office/prop_printer.png", cat: "props/office", w: 32, h: 32 },
+      { key: "prop_plant", path: "./assets/props/office/prop_plant.png", cat: "props/office", w: 16, h: 32 },
+      { key: "prop_bookshelf", path: "./assets/props/office/prop_bookshelf.png", cat: "props/office", w: 48, h: 32 },
+      { key: "prop_filing_cabinet", path: "./assets/props/office/prop_filing_cabinet.png", cat: "props/office", w: 24, h: 32 },
+      { key: "prop_water_cooler", path: "./assets/props/office/prop_water_cooler.png", cat: "props/office", w: 16, h: 32 },
+      { key: "prop_trash_bin", path: "./assets/props/office/prop_trash_bin.png", cat: "props/office", w: 16, h: 16 },
+      { key: "prop_shredder", path: "./assets/props/office/prop_shredder.png", cat: "props/office", w: 16, h: 24 },
+
+      { key: "boss_desk", path: "./assets/props/boss/boss_desk.png", cat: "props/boss", w: 64, h: 32 },
+      { key: "boss_chair", path: "./assets/props/boss/boss_chair.png", cat: "props/boss", w: 24, h: 32 },
+      { key: "boss_rug", path: "./assets/props/boss/boss_rug.png", cat: "props/boss", w: 64, h: 48 },
+      { key: "boss_safe", path: "./assets/props/boss/boss_safe.png", cat: "props/boss", w: 24, h: 32 },
+      { key: "boss_wall_frame", path: "./assets/props/boss/boss_wall_frame.png", cat: "props/boss", w: 32, h: 24 },
+
+      { key: "icon_interact_e", path: "./assets/ui/icon_interact_e.png", cat: "ui", w: 16, h: 16 },
+      { key: "icon_alert_boss", path: "./assets/ui/icon_alert_boss.png", cat: "ui", w: 16, h: 16 },
+      { key: "icon_arrow_right", path: "./assets/ui/icon_arrow_right.png", cat: "ui", w: 16, h: 16 },
+      { key: "portrait_boss_neutral", path: "./assets/ui/portrait_boss_neutral.png", cat: "ui", w: 64, h: 64 },
+      { key: "portrait_boss_happy", path: "./assets/ui/portrait_boss_happy.png", cat: "ui", w: 64, h: 64 },
+      { key: "portrait_boss_angry", path: "./assets/ui/portrait_boss_angry.png", cat: "ui", w: 64, h: 64 },
+      { key: "portrait_budi", path: "./assets/ui/portrait_budi.png", cat: "ui", w: 64, h: 64 },
+      { key: "portrait_sri", path: "./assets/ui/portrait_sri.png", cat: "ui", w: 64, h: 64 },
+      { key: "portrait_kevin", path: "./assets/ui/portrait_kevin.png", cat: "ui", w: 64, h: 64 },
+    ];
+
+    const TILE_NAMES = {
+      0: "carpet_a", 1: "carpet_b", 2: "carpet_top_shadow",
+      3: "boss_wood_a", 4: "boss_wood_b", 5: "boss_wood_top_shadow",
+      6: "hallway_tile", 7: "door_threshold",
+      8: "north_wall_upper", 9: "north_wall_upper_left_shade",
+      10: "boss_north_wall_upper", 11: "boss_north_wall_upper_left_shade",
+      16: "north_wall_lower_baseboard", 17: "north_wall_lower_outlet",
+      18: "north_wall_lower_left_shade", 19: "boss_north_wall_lower_wainscot",
+      20: "boss_north_wall_lower_left_shade",
+      24: "wall_solid_fill", 25: "wall_outer_top", 26: "wall_outer_bottom",
+      27: "wall_outer_left", 28: "wall_outer_right", 29: "wall_divider_vertical",
+      30: "wall_corner_tl", 31: "wall_corner_tr", 32: "wall_corner_bl", 33: "wall_corner_br",
+      34: "wall_tjunc_top", 35: "wall_tjunc_bottom",
+      36: "wall_door_cap_top", 37: "wall_door_cap_bottom",
+      38: "wall_entrance_cap_left", 39: "wall_entrance_cap_right",
+      40: "boss_door_floor_top", 41: "boss_door_floor_bottom",
+      42: "entrance_floor_left", 43: "entrance_floor_right"
+    };
+
+    const IMAGES = {};
+    let isLockedMode = false;
+    let showGrid = false;
+    let showHitbox = false;
+    let showYSort = false;
+
+    // Load all 33 images
+    Promise.all(ASSETS.map(a => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => { IMAGES[a.key] = img; resolve(a); };
+      img.onerror = () => reject(new Error("Gagal load " + a.path));
+      img.src = a.path;
+    }))).then(() => {
+      const badge = document.getElementById("load-status");
+      badge.textContent = "✓ 33/33 Asset Loaded & Valid";
+      initGallery();
+      initCharAnimators();
+      initTilesetInspector();
+      startMapLoop();
+    }).catch(err => {
+      const badge = document.getElementById("load-status");
+      badge.textContent = "Error: " + err.message;
+      badge.style.borderColor = "var(--red)";
+      badge.style.color = "#ff9b9b";
+    });
+
+    // --- Build 22x14 Tile Matrix matching DESIGN.md Section 5 ---
+    function getTileAt(col, row) {
+      if (row === 0) {
+        if (col === 0) return 30;
+        if (col === 21) return 31;
+        if (col === 14) return 34;
+        return 25;
+      }
+      if (row === 13) {
+        if (col === 0) return 32;
+        if (col === 21) return 33;
+        if (col === 14) return 35;
+        if (col === 5) return 38;
+        if (col === 6) return 42;
+        if (col === 7) return 43;
+        if (col === 8) return 39;
+        return 26;
+      }
+      if (col === 0) return 27;
+      if (col === 21) return 28;
+      if (col === 14) {
+        if (row === 7) return 36;
+        if (row === 8) return 40;
+        if (row === 9) return 41;
+        if (row === 10) return 37;
+        return 29;
+      }
+      // North Wall (rows 1 & 2)
+      if (row === 1) {
+        if (col < 14) return col === 1 ? 9 : 8;
+        return col === 15 ? 11 : 10;
+      }
+      if (row === 2) {
+        if (col < 14) {
+          if (col === 1) return 18;
+          if (col === 8 || col === 12) return 17;
+          return 16;
+        }
+        return col === 15 ? 20 : 19;
+      }
+      // Walkable Floors (rows 3..12)
+      if (col < 14) {
+        if (row === 3) return 2;
+        return (col + row) % 2 === 0 ? 0 : 1;
+      } else {
+        if (row === 3) return 5;
+        return (col + row) % 2 === 0 ? 3 : 4;
+      }
+    }
+
+    // Player state for live sandbox walking (origin(0.5, 1) -> x=center, y=sprite bottom)
+    // Foot sortY = y - 2; solid foot AABB = [x - 5.5, sortY - 5, x + 5.5, sortY]
+    const PLAYER_HALF_W = 5.5;
+    const PLAYER_FOOT_H = 5;
+    const player = { x: 10.0 * 16, y: 8.8 * 16, dir: 0, frame: 0, moving: false };
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key) && document.activeElement.tagName !== "SELECT") {
+        e.preventDefault();
+      }
+      keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+    // Architectural Wall AABBs (solid boundaries in world pixels)
+    const WALL_COLLIDERS = [
+      { x0: 0,   y0: 0,   x1: 352, y1: 48  }, // North Wall + Baseboard (rows 0..2)
+      { x0: 0,   y0: 0,   x1: 16,  y1: 224 }, // Left Outer Wall (col 0)
+      { x0: 336, y0: 0,   x1: 352, y1: 224 }, // Right Outer Wall (col 21)
+      { x0: 0,   y0: 208, x1: 96,  y1: 224 }, // Bottom Wall Left of Entrance (cols 0..5)
+      { x0: 128, y0: 208, x1: 352, y1: 224 }, // Bottom Wall Right of Entrance (cols 8..21)
+      { x0: 96,  y0: 222, x1: 128, y1: 228 }, // Entrance outer bottom edge
+      { x0: 224, y0: 0,   x1: 240, y1: 128 }, // Divider Wall Upper (col 14, rows 0..7)
+      { x0: 224, y0: 160, x1: 240, y1: 224 }, // Divider Wall Lower (col 14, rows 10..13)
+    ];
+
+    // Build unified Y-sorted scene props & NPCs with exact footprint hitboxes
+    // Invariant: collider.y1 === sortY, so approaching from front NEVER lets player.sortY < prop.sortY!
+    function getStaticProps() {
+      return [
+        // Office Top Props (flush against North Wall y=48 so player cannot squeeze behind them)
+        { key: "prop_plant", x: 25,  y: 66,  sortOff: 2, hitW: 12, hitH: 16 },
+        { key: "prop_printer", x: 96,  y: 74,  sortOff: 2, hitW: 26, hitH: 24 },
+        { key: "prop_bookshelf", x: 192, y: 63,  sortOff: 2, hitW: 46, hitH: 15 },
+
+        // Cubicle Cluster + 4 Swivel Chairs
+        { key: "desk_cubicle_cluster", x: 80,  y: 144, sortOff: 3, hitW: 60, hitH: 52 },
+        { key: "chair_office", sx: 16, sy: 0, sw: 16, sh: 32, x: 41,  y: 106, sortOff: 3, hitW: 12, hitH: 12 },
+        { key: "chair_office", sx: 16, sy: 0, sw: 16, sh: 32, x: 41,  y: 138, sortOff: 3, hitW: 12, hitH: 12 },
+        { key: "chair_office", sx: 0,  sy: 0, sw: 16, sh: 32, x: 119, y: 106, sortOff: 3, hitW: 12, hitH: 12 },
+        { key: "chair_office", sx: 0,  sy: 0, sw: 16, sh: 32, x: 119, y: 138, sortOff: 3, hitW: 12, hitH: 12 },
+
+        // Decorative Coworker NPCs (spaced cleanly without overlapping chairs or cubicles)
+        { key: "char_coworker_f", sx: 0, sy: 32, sw: 16, sh: 32, x: 135, y: 107, sortOff: 2, hitW: 12, hitH: 8 },
+        { key: "char_coworker_m", sx: 0, sy: 64, sw: 16, sh: 32, x: 68,  y: 174, sortOff: 2, hitW: 12, hitH: 8 },
+
+        // Player Workstation + Chair
+        { key: isLockedMode ? "desk_player_locked" : "desk_player_active", x: 176, y: 110, sortOff: 2, hitW: 30, hitH: 20 },
+        { key: "chair_office", sx: 32, sy: 0, sw: 16, sh: 32, x: 176, y: 121, sortOff: 3, hitW: 12, hitH: 11 },
+
+        // Bottom Office Props
+        { key: "prop_filing_cabinet", x: 29,  y: 204, sortOff: 2, hitW: 20, hitH: 18 },
+        { key: "prop_shredder", x: 50,  y: 204, sortOff: 2, hitW: 12, hitH: 14 },
+        { key: "prop_trash_bin", x: 80,  y: 202, sortOff: 2, hitW: 12, hitH: 11 },
+        { key: "prop_water_cooler", x: 212, y: 204, sortOff: 2, hitW: 12, hitH: 16 },
+
+        // Boss Room Props & Boss NPC
+        { key: "boss_safe", x: 322, y: 77,  sortOff: 2, hitW: 20, hitH: 27 },
+        { key: "boss_chair", x: 288, y: 83,  sortOff: 3, hitW: 18, hitH: 14 },
+        { key: "char_boss", sx: 0, sy: 0, sw: 16, sh: 32, x: 288, y: 88,  sortOff: 2, hitW: 12, hitH: 8 },
+        { key: "boss_desk", x: 288, y: 109, sortOff: 2, hitW: 62, hitH: 21 },
+        { key: "prop_plant", x: 324, y: 204, sortOff: 2, hitW: 12, hitH: 12 },
+      ];
+    }
+
+    function aabbOverlap(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1) {
+      return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
+    }
+
+    function canStand(px, py) {
+      const sortY = py - 2;
+      const fx0 = px - PLAYER_HALF_W;
+      const fx1 = px + PLAYER_HALF_W;
+      const fy0 = sortY - PLAYER_FOOT_H;
+      const fy1 = sortY;
+
+      for (const w of WALL_COLLIDERS) {
+        if (aabbOverlap(fx0, fy0, fx1, fy1, w.x0, w.y0, w.x1, w.y1)) return false;
+      }
+      for (const p of getStaticProps()) {
+        const pSortY = p.y - p.sortOff;
+        const px0 = p.x - p.hitW / 2;
+        const px1 = p.x + p.hitW / 2;
+        const py0 = pSortY - p.hitH;
+        const py1 = pSortY;
+        if (aabbOverlap(fx0, fy0, fx1, fy1, px0, py0, px1, py1)) return false;
+      }
+      return true;
+    }
+
+    function drawTile(ctx, tileId, dx, dy) {
+      const sx = (tileId % 8) * 16;
+      const sy = Math.floor(tileId / 8) * 16;
+      ctx.drawImage(IMAGES.tileset, sx, sy, 16, 16, dx, dy, 16, 16);
+    }
+
+    function startMapLoop() {
+      const canvas = document.getElementById("map-canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      let lastTime = performance.now();
+      let animTimer = 0;
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        animTimer += dt;
+
+        // Movement input with sub-stepped axis sliding so player glides smoothly along edges
+        let vx = 0, vy = 0;
+        if (keys["w"] || keys["arrowup"]) { vy -= 1; player.dir = 3; }
+        if (keys["s"] || keys["arrowdown"]) { vy += 1; player.dir = 0; }
+        if (keys["a"] || keys["arrowleft"]) { vx -= 1; player.dir = 1; }
+        if (keys["d"] || keys["arrowright"]) { vx += 1; player.dir = 2; }
+
+        player.moving = (vx !== 0 || vy !== 0);
+        if (player.moving) {
+          const speed = 64 * dt;
+          if (vx !== 0 && vy !== 0) { vx *= 0.7071; vy *= 0.7071; }
+          const steps = 4;
+          const stepX = (vx * speed) / steps;
+          const stepY = (vy * speed) / steps;
+          for (let s = 0; s < steps; s++) {
+            if (stepX !== 0 && canStand(player.x + stepX, player.y)) player.x += stepX;
+            if (stepY !== 0 && canStand(player.x, player.y + stepY)) player.y += stepY;
+          }
+          player.frame = Math.floor(animTimer * 7) % 4;
+          document.getElementById("player-pos-readout").textContent =
+            `Posisi Player: Tile (${Math.floor(player.x / 16)}, ${Math.floor(player.y / 16)})`;
+        } else {
+          player.frame = 0;
+        }
+
+        // 1. Render Base Tilemap (22x14)
+        ctx.clearRect(0, 0, 352, 224);
+        for (let r = 0; r < 14; r++) {
+          for (let c = 0; c < 22; c++) {
+            drawTile(ctx, getTileAt(c, r), c * 16, r * 16);
+          }
+        }
+
+        // 2. Wall-mounted props & Floor Rug (always behind characters)
+        ctx.drawImage(IMAGES.wall_whiteboard, 2 * 16 + 4, 1 * 16 - 2);
+        ctx.drawImage(IMAGES.wall_clock, 6 * 16, 1 * 16 - 2);
+        ctx.drawImage(IMAGES.wall_corkboard, 7 * 16 + 8, 1 * 16 + 2);
+        ctx.drawImage(IMAGES.boss_wall_frame, 16 * 16 + 8, 1 * 16 + 2);
+        ctx.drawImage(IMAGES.boss_rug, 16 * 16, 7 * 16);
+
+        // 3. Y-Sorted Entities (sorted strictly by sortY = base contact line on floor)
+        const staticProps = getStaticProps();
+        const entities = staticProps.map(p => ({
+          img: IMAGES[p.key],
+          sx: p.sx, sy: p.sy, sw: p.sw, sh: p.sh,
+          x: p.x,
+          y: p.y,
+          sortY: p.y - p.sortOff,
+          hitW: p.hitW,
+          hitH: p.hitH,
+          isPlayer: false,
+        }));
+
+        const playerRenderX = Math.round(player.x);
+        const playerRenderY = Math.round(player.y);
+        entities.push({
+          img: IMAGES.char_player,
+          sx: player.frame * 16,
+          sy: player.dir * 32,
+          sw: 16,
+          sh: 32,
+          x: playerRenderX,
+          y: playerRenderY,
+          sortY: player.y - 2,
+          hitW: PLAYER_HALF_W * 2,
+          hitH: PLAYER_FOOT_H,
+          isPlayer: true,
+        });
+
+        entities.sort((a, b) => a.sortY - b.sortY);
+
+        for (const ent of entities) {
+          const w = ent.sw || ent.img.width;
+          const h = ent.sh || ent.img.height;
+          const dx = Math.round(ent.x - w / 2);
+          const dy = Math.round(ent.y - h);
+          if (ent.sw !== undefined) {
+            ctx.drawImage(ent.img, ent.sx, ent.sy, ent.sw, ent.sh, dx, dy, w, h);
+          } else {
+            ctx.drawImage(ent.img, dx, dy);
+          }
+        }
+
+        // Optional Hitbox Collision Overlay
+        if (showHitbox) {
+          ctx.strokeStyle = "rgba(255, 90, 90, 0.7)";
+          ctx.lineWidth = 1;
+          for (const w of WALL_COLLIDERS) {
+            ctx.strokeRect(w.x0 + 0.5, w.y0 + 0.5, w.x1 - w.x0 - 1, w.y1 - w.y0 - 1);
+          }
+          for (const ent of entities) {
+            ctx.strokeStyle = ent.isPlayer ? "#58ff8a" : "#4fe3ff";
+            ctx.fillStyle = ent.isPlayer ? "rgba(88, 255, 138, 0.28)" : "rgba(79, 227, 255, 0.2)";
+            const hx = Math.round(ent.x - ent.hitW / 2);
+            const hy = Math.round(ent.sortY - ent.hitH);
+            const hw = Math.round(ent.hitW);
+            const hh = Math.round(ent.hitH);
+            ctx.fillRect(hx, hy, hw, hh);
+            ctx.strokeRect(hx + 0.5, hy + 0.5, hw - 1, hh - 1);
+          }
+        }
+
+        // Optional Y-Sort Anchor Dots
+        if (showYSort) {
+          for (const ent of entities) {
+            ctx.fillStyle = ent.isPlayer ? "#58ff8a" : "#ff4081";
+            ctx.fillRect(Math.round(ent.x) - 1, Math.round(ent.sortY) - 1, 3, 3);
+          }
+        }
+
+        // 4. Floating UI Indicators (bobbing smoothly)
+        const bob = Math.round(Math.sin(animTimer * 5) * 2);
+        const distDesk = Math.hypot(player.x - 176, (player.y - 2) - 114);
+        const distBoss = Math.hypot(player.x - 288, (player.y - 2) - 116);
+
+        if (!isLockedMode && distDesk < 34) {
+          ctx.drawImage(IMAGES.icon_interact_e, 176 - 8, 68 + bob);
+        }
+        if (distBoss < 36) {
+          ctx.drawImage(IMAGES.icon_interact_e, 288 - 8, 68 + bob);
+        }
+        if (isLockedMode) {
+          ctx.drawImage(IMAGES.icon_alert_boss, 288 - 8, 48 + bob);
+          if (Math.floor(animTimer * 3) % 2 === 0) {
+            ctx.drawImage(IMAGES.icon_arrow_right, 13 * 16, 8.5 * 16 - 8);
+          }
+        }
+
+        // Optional 16x16 Grid Overlay
+        if (showGrid) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+          ctx.lineWidth = 1;
+          for (let x = 0; x <= 352; x += 16) {
+            ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, 224); ctx.stroke();
+          }
+          for (let y = 0; y <= 224; y += 16) {
+            ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(352, y + 0.5); ctx.stroke();
+          }
+        }
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Toolbar buttons
+    document.getElementById("btn-shift-active").onclick = () => {
+      isLockedMode = false;
+      document.getElementById("btn-shift-active").classList.add("active");
+      document.getElementById("btn-shift-locked").classList.remove("active");
+    };
+    document.getElementById("btn-shift-locked").onclick = () => {
+      isLockedMode = true;
+      document.getElementById("btn-shift-locked").classList.add("active");
+      document.getElementById("btn-shift-active").classList.remove("active");
+    };
+    document.getElementById("btn-grid").onclick = (e) => {
+      showGrid = !showGrid;
+      e.target.textContent = `Grid 16×16: ${showGrid ? "ON" : "OFF"}`;
+      e.target.classList.toggle("active", showGrid);
+    };
+    document.getElementById("btn-hitbox").onclick = (e) => {
+      showHitbox = !showHitbox;
+      e.target.textContent = `Hitbox Collision: ${showHitbox ? "ON" : "OFF"}`;
+      e.target.classList.toggle("active", showHitbox);
+    };
+    document.getElementById("btn-ysort").onclick = (e) => {
+      showYSort = !showYSort;
+      e.target.textContent = `Titik Anchor Y-Sort: ${showYSort ? "ON" : "OFF"}`;
+      e.target.classList.toggle("active", showYSort);
+    };
+    document.getElementById("map-scale").onchange = (e) => {
+      const s = Number(e.target.value);
+      const c = document.getElementById("map-canvas");
+      c.style.width = (352 * s) + "px";
+      c.style.height = (224 * s) + "px";
+    };
+
+    // --- Section 2: Character Spritesheet Animator ---
+    function initCharAnimators() {
+      const container = document.getElementById("char-animator-grid");
+      const charKeys = [
+        { key: "char_player", label: "char_player.png (Pemain)" },
+        { key: "char_boss", label: "char_boss.png (Manager)" },
+        { key: "char_coworker_f", label: "char_coworker_f.png (NPC)" },
+        { key: "char_coworker_m", label: "char_coworker_m.png (NPC)" },
+      ];
+      const animCanvases = [];
+
+      for (const ch of charKeys) {
+        const card = document.createElement("div");
+        card.className = "char-card";
+        card.innerHTML = `<h3><span>${ch.label}</span><span style="color:var(--muted);font-weight:400;">64×128</span></h3>`;
+        const row = document.createElement("div");
+        row.className = "char-dirs";
+
+        ["Down", "Left", "Right", "Up"].forEach((dirName, dirIdx) => {
+          const wrap = document.createElement("div");
+          wrap.style.textAlign = "center";
+          const cv = document.createElement("canvas");
+          cv.width = 48;
+          cv.height = 96;
+          const lbl = document.createElement("div");
+          lbl.style.fontSize = "0.72rem";
+          lbl.style.color = "var(--muted)";
+          lbl.textContent = dirName;
+          wrap.appendChild(cv);
+          wrap.appendChild(lbl);
+          row.appendChild(wrap);
+          animCanvases.push({ cv, img: IMAGES[ch.key], dirIdx });
+        });
+
+        card.appendChild(row);
+        container.appendChild(card);
+      }
+
+      let step = 0;
+      setInterval(() => {
+        step = (step + 1) % 4;
+        for (const item of animCanvases) {
+          const ctx = item.cv.getContext("2d");
+          ctx.imageSmoothingEnabled = false;
+          ctx.clearRect(0, 0, 48, 96);
+          ctx.drawImage(item.img, step * 16, item.dirIdx * 32, 16, 32, 0, 0, 48, 96);
+        }
+      }, 170);
+    }
+
+    // --- Section 3: Tileset Inspector ---
+    function initTilesetInspector() {
+      const cv = document.getElementById("tileset-canvas");
+      const ctx = cv.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+
+      function drawInspector(hlCol = -1, hlRow = -1) {
+        ctx.fillStyle = "#1c202a";
+        ctx.fillRect(0, 0, 384, 384);
+        ctx.drawImage(IMAGES.tileset, 0, 0, 128, 128, 0, 0, 384, 384);
+        ctx.strokeStyle = "rgba(255,255,255,0.2)";
+        for (let i = 0; i <= 8; i++) {
+          ctx.beginPath(); ctx.moveTo(i * 48, 0); ctx.lineTo(i * 48, 384); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i * 48); ctx.lineTo(384, i * 48); ctx.stroke();
+        }
+        if (hlCol >= 0 && hlRow >= 0) {
+          ctx.strokeStyle = "#f2d661";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(hlCol * 48 + 1, hlRow * 48 + 1, 46, 46);
+          ctx.lineWidth = 1;
+        }
+      }
+      drawInspector();
+
+      cv.onmousemove = (e) => {
+        const rect = cv.getBoundingClientRect();
+        const col = Math.floor((e.clientX - rect.left) / 48);
+        const row = Math.floor((e.clientY - rect.top) / 48);
+        if (col >= 0 && col < 8 && row >= 0 && row < 8) {
+          drawInspector(col, row);
+          const idx = row * 8 + col;
+          const name = TILE_NAMES[idx] || "(slot cadangan kosong)";
+          document.getElementById("tile-hover-info").innerHTML =
+            `<div><strong>Tile Index:</strong> <span style="color:var(--yellow)">${idx}</span></div>` +
+            `<div><strong>Grid (col, row):</strong> (${col}, ${row})</div>` +
+            `<div><strong>Pixel Crop:</strong> x=${col * 16}, y=${row * 16}, 16×16</div>` +
+            `<div><strong>Nama Slot:</strong> <span style="color:#88c0e8">${name}</span></div>`;
+        }
+      };
+    }
+
+    // --- Section 4: Master 33-Asset Gallery ---
+    function initGallery() {
+      const container = document.getElementById("asset-gallery");
+      const scaleSel = document.getElementById("gallery-scale");
+      const bgSel = document.getElementById("gallery-bg");
+      const filterSel = document.getElementById("gallery-filter");
+
+      function render() {
+        const scale = Number(scaleSel.value);
+        const bgClass = bgSel.value;
+        const filter = filterSel.value;
+        container.innerHTML = "";
+
+        ASSETS.filter(a => filter === "all" || a.cat === filter).forEach(a => {
+          const card = document.createElement("div");
+          card.className = "asset-card";
+          const box = document.createElement("div");
+          box.className = `asset-preview-box ${bgClass}`;
+
+          const img = document.createElement("img");
+          img.className = "pixel";
+          img.src = a.path;
+          img.style.width = (a.w * scale) + "px";
+          img.style.height = (a.h * scale) + "px";
+          box.appendChild(img);
+
+          const meta = document.createElement("div");
+          meta.className = "asset-meta";
+          meta.innerHTML = `<code>${a.path.replace("./assets/", "")}</code>` +
+            `<span>${a.w}×${a.h} px • ${a.cat}</span>`;
+
+          card.appendChild(box);
+          card.appendChild(meta);
+          container.appendChild(card);
+        });
+      }
+
+      scaleSel.onchange = render;
+      bgSel.onchange = render;
+      filterSel.onchange = render;
+      render();
+    }
+  </script>
+</body>
+</html>
