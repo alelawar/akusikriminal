@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Office Scam Simulator</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.87.0/dist/phaser.min.js"></script>
+</head>
+<body>
+  <div id="app-shell">
+    <div id="game-stage">
+      <!-- Phaser 3 Canvas Container -->
+      <div id="game-container"></div>
+
+      <!-- UX-First HUD Overlay -->
+      <div id="hud-overlay">
+        <div class="hud-top-row">
+          <div id="hud-timer-box" class="hud-panel timer-box is-paused">
+            <div>
+              <div id="hud-timer-status" class="timer-label">SHIFT 1 • PAUSED</div>
+              <div id="hud-timer-value" class="timer-value">05:00</div>
+            </div>
+          </div>
+
+          <div id="hud-objective" class="hud-panel objective-banner">
+            Objektif: Pergi ke mejamu (WASD) &amp; tekan [E] untuk akses PC
+          </div>
+
+          <div class="hud-right-group">
+            <div class="hud-panel quota-box">
+              <span class="quota-label">Kuota Shift</span>
+              <span id="hud-quota-value" class="quota-value">Target Berhasil: 0 / 1</span>
+            </div>
+            <button id="btn-open-guide" class="retro-btn" type="button">[?] Panduan</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom-row">
+          <div class="hud-panel controls-mini">
+            <span><kbd>WASD</kbd> / <kbd>Arrow</kbd> Jalan</span>
+            <span><kbd>E</kbd> / <kbd>Space</kbd> Interaksi</span>
+            <span><kbd>ESC</kbd> Tutup Layar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="game-toast"></div>
+
+      <!-- Onboarding / Help Modal (Timer Paused saat tampil) -->
+      <div id="onboarding-modal" class="modal-backdrop">
+        <div class="retro-window">
+          <div class="retro-titlebar">
+            <span>MEMO SOP KARYAWAN BARU — PT. CUAN MAKMUR SEJAHTERA</span>
+            <button id="btn-close-guide" class="retro-btn" type="button" style="padding:1px 6px;">X</button>
+          </div>
+          <div class="retro-body">
+            <div class="briefing-header">
+              <img src="./assets/ui/portrait_boss_neutral.png" alt="Bos" />
+              <div>
+                <div style="font-weight:700;font-size:14px;margin-bottom:2px;">
+                  "Selamat Datang di Hari Pertamamu!"
+                </div>
+                <div style="font-size:12px;color:#333;">
+                  Dalam <strong>5 menit</strong>, kamu wajib menipu minimal <strong>1 target</strong> lewat komputer kantor dan menyetor nomor ATM fiktifnya sebelum dipanggil ke ruanganku.
+                </div>
+              </div>
+            </div>
+
+            <div class="steps-grid">
+              <div class="step-card">
+                <strong>1. Jalan ke Meja Kerjamu</strong>
+                Gerakkan karakter pakai <b>WASD / Arrow Keys</b>, lalu tekan <b>[E]</b> atau <b>[Space]</b> saat ikon <b>[E]</b> muncul di mejamu.
+              </div>
+              <div class="step-card">
+                <strong>2. Pilih Target &amp; Baca Dossier</strong>
+                Di layar komputer, pilih 1 dari 3 target dan baca umpan/kelemahan mereka di panel Dossier kanan.
+              </div>
+              <div class="step-card">
+                <strong>3. Rayu Lewat Chat AI</strong>
+                Naikkan <b>Trust Meter &ge; 75</b> menggunakan umpan yang sesuai agar target mengirim 16 digit No. ATM fiktif.
+              </div>
+              <div class="step-card">
+                <strong>4. Klaim &amp; Lapor ke Bos</strong>
+                Submit No. ATM di panel Klaim sebelum <b>05:00</b> habis. Saat <b>00:00</b>, PC terkunci &amp; temui Bos di ruang kanan!
+              </div>
+            </div>
+
+            <div class="briefing-footer">
+              <div style="font-size:11.5px;color:#444;">
+                Kontrol: <b>WASD/Arrow</b> Gerak &bull; <b>E/Space</b> Interaksi &bull; <b>ESC</b> Tutup PC
+              </div>
+              <button id="btn-start-shift" class="retro-btn primary" type="button">
+                MULAI SHIFT (05:00)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 3 placeholders: #pc-overlay & #boss-modal akan dipasang di sini -->
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
