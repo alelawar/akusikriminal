@@ -32,6 +32,9 @@
               <span class="quota-label">Kuota Shift</span>
               <span id="hud-quota-value" class="quota-value">Target Berhasil: 0 / 1</span>
             </div>
+            <button id="btn-end-shift-early" class="retro-btn accent-warn hidden" type="button" title="Akhiri waktu kerja sekarang dan langsung lapor ke Bos">
+              Akhiri Shift &raquo;
+            </button>
             <button id="btn-open-guide" class="retro-btn" type="button">[?] Panduan</button>
           </div>
         </div>
@@ -48,48 +51,48 @@
       <!-- Toast Notification -->
       <div id="game-toast"></div>
 
-      <!-- Onboarding / Help Modal (Timer Paused saat tampil) -->
+      <!-- A. Modal Onboarding & Panduan Alur (#onboarding-modal) -->
       <div id="onboarding-modal" class="modal-backdrop">
         <div class="retro-window">
           <div class="retro-titlebar">
             <span>MEMO SOP KARYAWAN BARU — PT. CUAN MAKMUR SEJAHTERA</span>
-            <button id="btn-close-guide" class="retro-btn" type="button" style="padding:1px 6px;">X</button>
+            <button id="btn-close-guide" class="retro-btn titlebar-close" type="button">X</button>
           </div>
           <div class="retro-body">
             <div class="briefing-header">
               <img src="./assets/ui/portrait_boss_neutral.png" alt="Bos" />
               <div>
-                <div style="font-weight:700;font-size:14px;margin-bottom:2px;">
+                <div style="font-weight:700;font-size:14px;margin-bottom:3px;">
                   "Selamat Datang di Hari Pertamamu!"
                 </div>
-                <div style="font-size:12px;color:#333;">
-                  Dalam <strong>5 menit</strong>, kamu wajib menipu minimal <strong>1 target</strong> lewat komputer kantor dan menyetor nomor ATM fiktifnya sebelum dipanggil ke ruanganku.
+                <div style="font-size:12px;color:#2c303a;line-height:1.4;">
+                  Dalam satu shift (<strong>05:00</strong>), kamu wajib menipu minimal <strong>1 target</strong> lewat komputer kantor dan menyetor 16 digit nomor ATM fiktifnya sebelum dipanggil ke ruanganku!
                 </div>
               </div>
             </div>
 
             <div class="steps-grid">
               <div class="step-card">
-                <strong>1. Jalan ke Meja Kerjamu</strong>
-                Gerakkan karakter pakai <b>WASD / Arrow Keys</b>, lalu tekan <b>[E]</b> atau <b>[Space]</b> saat ikon <b>[E]</b> muncul di mejamu.
+                <strong>1. Jalan ke Meja (WASD)</strong>
+                Dekati meja kerjamu lalu tekan <b>[E]</b> atau <b>[Space]</b> saat muncul ikon kuning <b>[E]</b>.
               </div>
               <div class="step-card">
-                <strong>2. Pilih Target &amp; Baca Dossier</strong>
-                Di layar komputer, pilih 1 dari 3 target dan baca umpan/kelemahan mereka di panel Dossier kanan.
+                <strong>2. Baca Dossier Target</strong>
+                Pilih 1 dari 3 kontak di kiri PC, lalu baca <b>Misi Umpan</b> di panel kanan.
               </div>
               <div class="step-card">
-                <strong>3. Rayu Lewat Chat AI</strong>
-                Naikkan <b>Trust Meter &ge; 75</b> menggunakan umpan yang sesuai agar target mengirim 16 digit No. ATM fiktif.
+                <strong>3. Chat &amp; Naikkan Trust</strong>
+                Rayu sesuai umpan hingga <b>Trust &ge; 75</b> agar target memberikan 16 digit No. ATM fiktif.
               </div>
               <div class="step-card">
-                <strong>4. Klaim &amp; Lapor ke Bos</strong>
-                Submit No. ATM di panel Klaim sebelum <b>05:00</b> habis. Saat <b>00:00</b>, PC terkunci &amp; temui Bos di ruang kanan!
+                <strong>4. Klaim &amp; Lapor Bos</strong>
+                Masukkan No. ATM ke kolom <b>Klaim Scam</b> sebelum waktu habis, lalu temui Bos di ruang kanan!
               </div>
             </div>
 
             <div class="briefing-footer">
-              <div style="font-size:11.5px;color:#444;">
-                Kontrol: <b>WASD/Arrow</b> Gerak &bull; <b>E/Space</b> Interaksi &bull; <b>ESC</b> Tutup PC
+              <div style="font-size:11.5px;color:#333;">
+                Kontrol: <b>WASD / Arrow</b> Gerak &bull; <b>E / Space</b> Interaksi &bull; <b>ESC</b> Tutup PC
               </div>
               <button id="btn-start-shift" class="retro-btn primary" type="button">
                 MULAI SHIFT (05:00)
@@ -99,7 +102,177 @@
         </div>
       </div>
 
-      <!-- Phase 3 placeholders: #pc-overlay & #boss-modal akan dipasang di sini -->
+      <!-- B. Overlay Komputer Kantor (#pc-overlay) -->
+      <div id="pc-overlay" class="modal-backdrop hidden">
+        <div class="pc-desktop-window retro-window">
+          <!-- Titlebar OS -->
+          <div class="retro-titlebar pc-titlebar">
+            <div class="pc-title-left">
+              <span class="pc-os-dot"></span>
+              <span>ScamOS 98 Workstation — Aplikasi Chat &amp; Dossier Target</span>
+            </div>
+            <div class="pc-title-right">
+              <span id="pc-mini-timer" class="pc-clock-pill">Sisa Waktu: 05:00</span>
+              <span id="pc-mini-quota" class="pc-quota-pill">Kuota: 0/1</span>
+              <button id="btn-pc-end-shift" class="retro-btn accent-warn hidden" type="button" style="padding:2px 8px;font-size:11px;">
+                Selesai &amp; Lapor Bos &raquo;
+              </button>
+              <button id="btn-close-pc" class="retro-btn titlebar-close" type="button" title="Tutup Komputer (ESC)">
+                [X] Tutup PC (ESC)
+              </button>
+            </div>
+          </div>
+
+          <!-- First-Time PC Hint Banner -->
+          <div id="pc-hint-banner" class="pc-hint-banner">
+            <span>
+              <strong>Tips Cepat:</strong> 1. Pilih target di kiri &rarr; 2. Baca <b>Misi Umpan</b> di kanan &rarr; 3. Chat hingga <b>Trust &ge; 75</b> &rarr; 4. Copy/masukkan 16 digit No. ATM di kanan bawah!
+            </span>
+            <button id="btn-dismiss-hint" class="retro-btn" type="button" style="padding:1px 7px;font-size:11px;">
+              Tutup &times;
+            </button>
+          </div>
+
+          <!-- 3-Column Workstation Layout -->
+          <div class="pc-main-grid">
+            <!-- Sidebar Kiri: Daftar 3 Target -->
+            <aside class="pc-sidebar">
+              <div class="pc-section-header">DAFTAR KONTAK TARGET (3)</div>
+              <div id="pc-target-list" class="pc-target-list">
+                <!-- Diisi dinamis oleh pcOverlay.js -->
+              </div>
+            </aside>
+
+            <!-- Panel Tengah: Jendela Chat AI -->
+            <section class="pc-chat-panel">
+              <div class="pc-chat-header">
+                <div class="pc-chat-target-info">
+                  <img id="chat-header-avatar" class="pixel-avatar" src="./assets/ui/portrait_budi.png" alt="Target Avatar" />
+                  <div>
+                    <div id="chat-header-name" class="chat-target-name">Memuat Target...</div>
+                    <div id="chat-header-sub" class="chat-target-sub">Pilih kontak untuk mulai chat</div>
+                  </div>
+                </div>
+                <div id="chat-mood-badge" class="mood-badge">😐 Netral</div>
+              </div>
+
+              <!-- Progress Bar Trust Meter (0 - 100, Threshold 75) -->
+              <div class="trust-meter-container">
+                <div class="trust-meter-labels">
+                  <span>Trust Meter: <strong id="trust-value-text">40 / 100</strong> <em id="trust-delta-badge" class="trust-delta hidden"></em></span>
+                  <span class="trust-threshold-note">Target Minimal: <strong>75 = Siap Kirim ATM</strong></span>
+                </div>
+                <div class="trust-bar-track">
+                  <div id="trust-bar-fill" class="trust-bar-fill level-mid" style="width: 40%;"></div>
+                  <div class="trust-threshold-marker" style="left: 75%;" title="Batas Trust 75: Target mau memberikan Nomor ATM"></div>
+                </div>
+              </div>
+
+              <!-- Area Pesan Chat -->
+              <div id="chat-messages" class="chat-messages">
+                <!-- Chat bubbles atau Empty state diisi oleh pcOverlay.js -->
+              </div>
+
+              <!-- Indikator Sedang Mengetik -->
+              <div id="chat-typing-indicator" class="chat-typing hidden">
+                <span class="typing-dots"></span> <span id="chat-typing-name">Target</span> sedang mengetik balasan...
+              </div>
+
+              <!-- Input Pesan Chat -->
+              <form id="chat-form" class="chat-input-bar" autocomplete="off">
+                <input
+                  id="chat-input"
+                  type="text"
+                  maxlength="280"
+                  placeholder="Ketik pesan rayuan sesuai umpan Dossier lalu tekan Enter..."
+                />
+                <button id="btn-send-chat" class="retro-btn primary" type="submit">KIRIM</button>
+              </form>
+            </section>
+
+            <!-- Panel Kanan: Dossier & Form Klaim Kartu ATM -->
+            <aside class="pc-dossier-panel">
+              <div class="dossier-box">
+                <div class="pc-section-header">DOSSIER &amp; CHEAT SHEET</div>
+                <div class="dossier-content">
+                  <div class="dossier-field">
+                    <span class="dossier-label">Profil Singkat:</span>
+                    <p id="dossier-background">-</p>
+                  </div>
+                  <div class="dossier-field">
+                    <span class="dossier-label">Sifat &amp; Kerentanan:</span>
+                    <p id="dossier-personality">-</p>
+                  </div>
+                  <div class="dossier-hook-highlight">
+                    <span class="dossier-hook-title">MISI UMPAN WAJIB:</span>
+                    <p id="dossier-hook">-</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="claim-box">
+                <div class="pc-section-header">EKSTRAKSI KARTU ATM</div>
+                <form id="claim-form" class="claim-body" autocomplete="off">
+                  <label for="atm-input" class="claim-label">
+                    Masukkan 16 Digit No. ATM Target:
+                  </label>
+                  <input
+                    id="atm-input"
+                    type="text"
+                    maxlength="23"
+                    placeholder="Contoh: 9901-xxxx-xxxx-xxxx"
+                  />
+                  <button id="btn-submit-claim" class="retro-btn claim-submit-btn" type="submit">
+                    SUBMIT KLAIM SCAM
+                  </button>
+                  <div id="claim-feedback" class="claim-feedback hidden"></div>
+                </form>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- C. Dialog Evaluasi Bos (#boss-modal) -->
+      <div id="boss-modal" class="modal-backdrop hidden">
+        <div class="retro-window boss-review-window">
+          <div id="boss-modal-titlebar" class="retro-titlebar">
+            <span>EVALUASI KINERJA SHIFT — RUANGAN MANAJER</span>
+          </div>
+          <div class="retro-body">
+            <div class="boss-dialog-layout">
+              <div class="boss-portrait-frame">
+                <img id="boss-review-portrait" src="./assets/ui/portrait_boss_neutral.png" alt="Portrait Bos" />
+                <span id="boss-verdict-badge" class="boss-verdict-badge">EVALUASI</span>
+              </div>
+              <div class="boss-dialog-content">
+                <div class="boss-speaker-name">Pak Bos Wijaya (Branch Manager)</div>
+                <p id="boss-dialog-text" class="boss-speech-bubble">
+                  "Mari kita lihat hasil kerjamu hari ini..."
+                </p>
+                <div class="boss-stats-row">
+                  <div class="boss-stat-chip">
+                    <span>Target Berhasil Di-Scam</span>
+                    <strong id="boss-stat-scammed">0 / 3 Target</strong>
+                  </div>
+                  <div class="boss-stat-chip">
+                    <span>Target Kuota Shift</span>
+                    <strong id="boss-stat-status">Minimal 1 Target</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="briefing-footer" style="margin-top:12px;">
+              <span id="boss-footer-note" style="font-size:11.5px;color:#444;">
+                Tekan tombol di kanan untuk melanjutkan.
+              </span>
+              <button id="btn-boss-next" class="retro-btn primary" type="button">
+                Lanjut Shift Berikutnya
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

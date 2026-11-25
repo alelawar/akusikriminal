@@ -1,12 +1,6 @@
 /**
  * OfficeScene.js — Dunia 2D Top-Down Pixel Art (22x14 tile @ 16x16 px)
- * Fitur Fase 2:
- * - Tilemap 22x14 (Area Kantor Utama + Ruangan Bos)
- * - Y-Sorting semua karakter & properti berdasarkan koordinat Y lantai
- * - Arcade Physics foot-hitbox collision (anti-clipping)
- * - Animasi jalan 4-arah (char_player)
- * - Interaction Zone [E] di Meja Pemain & Meja Bos
- * - Timer Shift 05:00 (pause saat briefing), transisi 00:00 (desk_player_locked + arrow + alert Bos)
+ * Terintegrasi penuh dengan Onboarding Modal, PC Overlay Chat AI, & Boss Evaluation Modal.
  */
 
 export default class OfficeScene extends Phaser.Scene {
@@ -58,13 +52,19 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   create() {
-    this.gameState = "ONBOARDING_BRIEFING"; // ONBOARDING_BRIEFING | EXPLORE_OFFICE | PC_INTERFACE | TIME_UP_LOCKED | BOSS_REVIEW
+    const onboardingAlreadyClosed = document
+      .getElementById("onboarding-modal")
+      ?.classList.contains("hidden");
+
+    this.gameState = onboardingAlreadyClosed ? "EXPLORE_OFFICE" : "ONBOARDING_BRIEFING";
+    this.shiftNumber = 1;
     this.shiftDurationSec = 300; // 05:00
     this.remainingSec = this.shiftDurationSec;
     this.timerAccum = 0;
     this.scamCount = 0;
     this.hasOpenedPcThisShift = false;
-    this.isOverlayOpen = true; // Onboarding modal starts open
+    this.isOverlayOpen = !onboardingAlreadyClosed;
+    this.isGuidePaused = false;
     this.activeZone = null;
 
     this.buildTilemap();
@@ -83,20 +83,54 @@ export default class OfficeScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, 352, 224);
     this.cameras.main.roundPixels = true;
 
+    this.setOverlayOpen(this.isOverlayOpen);
     this.syncHud();
 
-    // Register bridge for HTML UI & Phase 3 integration
+    // Register bridge for HTML UI & pcOverlay.js
     window.OfficeGameBridge = {
       startShift: () => this.startShift(),
+      openGuideModal: () => {
+        this.isGuidePaused = true;
+        this.setOverlayOpen(true);
+        this.syncHud();
+      },
+      closeGuideModal: () => {
+        this.isGuidePaused = false;
+        if (this.gameState === "ONBOARDING_BRIEFING") {
+          this.gameState = "EXPLORE_OFFICE";
+        }
+        const pcOpen = !document.getElementById("pc-overlay")?.classList.contains("hidden");
+        const bossOpen = !document.getElementById("boss-modal")?.classList.contains("hidden");
+        this.setOverlayOpen(pcOpen || bossOpen);
+        this.syncHud();
+      },
+      enterPcInterface: () => {
+        if (this.gameState === "EXPLORE_OFFICE") {
+          this.gameState = "PC_INTERFACE";
+        }
+        this.setOverlayOpen(true);
+        this.syncHud();
+      },
+      exitPcInterface: () => {
+        if (this.gameState === "PC_INTERFACE") {
+          this.gameState = "EXPLORE_OFFICE";
+        }
+        this.setOverlayOpen(false);
+        this.syncHud();
+      },
       pauseForModal: (paused) => this.setOverlayOpen(paused),
       setScamCount: (count) => {
         this.scamCount = count;
         this.syncHud();
       },
+      playSuccessFeedback: (msg) => {
+        if (msg) this.showToast(msg, 2800);
+      },
       forceTimeUp: () => this.triggerTimeUp(),
-      resetShift: () => this.resetShift(),
+      resetShift: (advanceShift = false) => this.resetShift(advanceShift),
       getState: () => ({
         gameState: this.gameState,
+        shiftNumber: this.shiftNumber,
         remainingSec: this.remainingSec,
         scamCount: this.scamCount,
       }),
@@ -200,14 +234,14 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   buildWallColliders() {
-    this.addWallRect(0, 0, 352, 48);    // North wall + baseboard
-    this.addWallRect(0, 0, 16, 224);    // Left outer wall
-    this.addWallRect(336, 0, 352, 224); // Right outer wall
-    this.addWallRect(0, 208, 96, 224);  // Bottom wall left of entrance
-    this.addWallRect(128, 208, 352, 224); // Bottom wall right of entrance
-    this.addWallRect(96, 222, 128, 228);  // Entrance threshold outer stop
-    this.addWallRect(224, 0, 240, 128);   // Divider wall upper
-    this.addWallRect(224, 160, 240, 224); // Divider wall lower
+    this.addWallRect(0, 0, 352, 48);
+    this.addWallRect(0, 0, 16, 224);
+    this.addWallRect(336, 0, 352, 224);
+    this.addWallRect(0, 208, 96, 224);
+    this.addWallRect(128, 208, 352, 224);
+    this.addWallRect(96, 222, 128, 228);
+    this.addWallRect(224, 0, 240, 128);
+    this.addWallRect(224, 160, 240, 224);
   }
 
   addSortedProp(key, x, y, sortOff, hitW, hitH, frame = undefined) {
@@ -225,33 +259,27 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   buildPropsAndNpcs() {
-    // Office top row
     this.addSortedProp("prop_plant", 25, 66, 2, 12, 16);
     this.addSortedProp("prop_printer", 96, 74, 2, 26, 24);
     this.addSortedProp("prop_bookshelf", 192, 63, 2, 46, 15);
 
-    // Cubicle cluster + 4 swivel chairs (0:Left, 1:Right, 2:Up, 3:Down)
     this.addSortedProp("desk_cubicle_cluster", 80, 144, 3, 60, 52);
     this.addSortedProp("chair_office", 41, 106, 3, 12, 12, 1);
     this.addSortedProp("chair_office", 41, 138, 3, 12, 12, 1);
     this.addSortedProp("chair_office", 119, 106, 3, 12, 12, 0);
     this.addSortedProp("chair_office", 119, 138, 3, 12, 12, 0);
 
-    // Decorative coworker NPCs
-    this.addSortedProp("char_coworker_f", 135, 107, 2, 12, 8, 4);  // facing left
-    this.addSortedProp("char_coworker_m", 68, 174, 2, 12, 8, 8);   // facing right
+    this.addSortedProp("char_coworker_f", 135, 107, 2, 12, 8, 4);
+    this.addSortedProp("char_coworker_m", 68, 174, 2, 12, 8, 8);
 
-    // Player Workstation + Chair (keep reference to swap desk_player_locked at 00:00)
     this.playerDeskSprite = this.addSortedProp("desk_player_active", 176, 110, 2, 30, 20);
     this.addSortedProp("chair_office", 176, 121, 3, 12, 11, 2);
 
-    // Bottom office props
     this.addSortedProp("prop_filing_cabinet", 29, 204, 2, 20, 18);
     this.addSortedProp("prop_shredder", 50, 204, 2, 12, 14);
     this.addSortedProp("prop_trash_bin", 80, 202, 2, 12, 11);
     this.addSortedProp("prop_water_cooler", 212, 204, 2, 12, 16);
 
-    // Boss Room Props & Boss NPC
     this.addSortedProp("boss_safe", 322, 77, 2, 20, 27);
     this.addSortedProp("boss_chair", 288, 83, 3, 18, 14);
     this.addSortedProp("char_boss", 288, 88, 2, 12, 8, 0);
@@ -263,7 +291,6 @@ export default class OfficeScene extends Phaser.Scene {
     this.playerDir = "down";
     this.player = this.physics.add.sprite(160, 142, "char_player", 0).setOrigin(0.5, 1);
     this.player.setCollideWorldBounds(true);
-    // Foot hitbox: 11x5 at bottom of 16x32 frame (matching sortY = y - 2)
     this.player.body.setSize(11, 5);
     this.player.body.setOffset(2.5, 25);
     this.player.setDepth(this.player.y - 2);
@@ -273,8 +300,6 @@ export default class OfficeScene extends Phaser.Scene {
     this.interactPrompt = this.add.image(176, 68, "icon_interact_e").setDepth(1000).setVisible(false);
     this.bossAlertIcon = this.add.image(288, 50, "icon_alert_boss").setDepth(1000).setVisible(false);
     this.bossArrowIcon = this.add.image(212, 136, "icon_arrow_right").setDepth(1000).setVisible(false);
-
-    // Subtle initial desk highlight arrow before player opens PC for the first time
     this.initialDeskCue = this.add
       .image(176, 72, "icon_interact_e")
       .setDepth(999)
@@ -283,50 +308,65 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   setupInputs() {
+    // Disable Phaser global preventDefault capture so HTML <input> boxes receive Space/WASD/E freely!
+    this.input.keyboard.disableGlobalCapture();
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.wasd = this.input.keyboard.addKeys({
-      up: Phaser.Input.Keyboard.KeyCodes.W,
-      down: Phaser.Input.Keyboard.KeyCodes.S,
-      left: Phaser.Input.Keyboard.KeyCodes.A,
-      right: Phaser.Input.Keyboard.KeyCodes.D,
-      interact: Phaser.Input.Keyboard.KeyCodes.E,
-    });
-    this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.wasd = this.input.keyboard.addKeys(
+      {
+        up: Phaser.Input.Keyboard.KeyCodes.W,
+        down: Phaser.Input.Keyboard.KeyCodes.S,
+        left: Phaser.Input.Keyboard.KeyCodes.A,
+        right: Phaser.Input.Keyboard.KeyCodes.D,
+        interact: Phaser.Input.Keyboard.KeyCodes.E,
+      },
+      false
+    );
+    this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
   }
 
   setOverlayOpen(isOpen) {
     this.isOverlayOpen = isOpen;
-    if (isOpen && this.player?.body) {
+    if (this.player?.body) {
       this.player.body.setVelocity(0, 0);
       this.player.anims.play(`player-idle-${this.playerDir}`, true);
     }
-    // Pause Phaser keyboard capture while typing in HTML inputs
     if (this.input?.keyboard) {
+      this.input.keyboard.resetKeys();
       this.input.keyboard.enabled = !isOpen;
+    }
+    if (this.game?.input?.keyboard) {
+      this.game.input.keyboard.enabled = !isOpen;
     }
   }
 
   startShift() {
+    this.isGuidePaused = false;
     if (this.gameState === "ONBOARDING_BRIEFING") {
       this.gameState = "EXPLORE_OFFICE";
     }
-    this.setOverlayOpen(false);
+    const pcOpen = !document.getElementById("pc-overlay")?.classList.contains("hidden");
+    const bossOpen = !document.getElementById("boss-modal")?.classList.contains("hidden");
+    this.setOverlayOpen(pcOpen || bossOpen);
     this.syncHud();
   }
 
-  resetShift() {
+  resetShift(advanceShift = false) {
+    this.shiftNumber = advanceShift ? this.shiftNumber + 1 : 1;
     this.remainingSec = this.shiftDurationSec;
     this.timerAccum = 0;
     this.scamCount = 0;
     this.hasOpenedPcThisShift = false;
+    this.isGuidePaused = false;
     this.gameState = "EXPLORE_OFFICE";
     this.playerDeskSprite.setTexture("desk_player_active");
     this.bossAlertIcon.setVisible(false);
     this.bossArrowIcon.setVisible(false);
     this.initialDeskCue.setVisible(true);
+    this.playerDir = "down";
     this.player.setPosition(160, 142);
     this.setOverlayOpen(false);
     this.syncHud();
+    this.showToast(`Shift ${this.shiftNumber} dimulai! Pergi ke mejamu & akses PC.`);
   }
 
   triggerTimeUp() {
@@ -338,10 +378,9 @@ export default class OfficeScene extends Phaser.Scene {
     this.bossAlertIcon.setVisible(true);
     this.bossArrowIcon.setVisible(true);
 
-    // Notify Phase 3 overlay to auto-close if PC is open
     window.dispatchEvent(new CustomEvent("office:time-up"));
     this.setOverlayOpen(false);
-    this.showToast("Waktu kerja habis! Segera temui Bos di ruangannya (kanan).");
+    this.showToast("Waktu kerja habis! PC dikunci — segera temui Bos di ruang kanan.", 4200);
     this.syncHud();
   }
 
@@ -362,34 +401,45 @@ export default class OfficeScene extends Phaser.Scene {
     const timerVal = document.getElementById("hud-timer-value");
     const quotaVal = document.getElementById("hud-quota-value");
     const objBanner = document.getElementById("hud-objective");
+    const pcMiniTimer = document.getElementById("pc-mini-timer");
+    const pcMiniQuota = document.getElementById("pc-mini-quota");
 
     if (!timerBox) return;
 
     const mins = String(Math.floor(this.remainingSec / 60)).padStart(2, "0");
     const secs = String(this.remainingSec % 60).padStart(2, "0");
-    timerVal.textContent = `${mins}:${secs}`;
+    const formattedClock = `${mins}:${secs}`;
+    timerVal.textContent = formattedClock;
 
-    const isPaused = this.gameState === "ONBOARDING_BRIEFING";
-    const isUrgent = !isPaused && this.remainingSec <= 60;
+    const isPaused = this.gameState === "ONBOARDING_BRIEFING" || this.isGuidePaused;
+    const isUrgent = !isPaused && this.remainingSec > 0 && this.remainingSec <= 60;
     timerBox.classList.toggle("is-paused", isPaused);
     timerBox.classList.toggle("is-urgent", isUrgent);
 
     if (isPaused) {
-      timerStatus.textContent = "SHIFT 1 • PAUSED";
+      timerStatus.textContent = `SHIFT ${this.shiftNumber} • PAUSED`;
     } else if (this.remainingSec <= 0) {
-      timerStatus.textContent = "SHIFT 1 • SELESAI";
+      timerStatus.textContent = `SHIFT ${this.shiftNumber} • SELESAI`;
     } else {
-      timerStatus.textContent = "SHIFT 1 • AKTIF";
+      timerStatus.textContent = `SHIFT ${this.shiftNumber} • AKTIF`;
     }
 
     quotaVal.textContent = `Target Berhasil: ${this.scamCount} / 1`;
     quotaVal.style.color = this.scamCount >= 1 ? "#8ce99a" : "#ffd479";
 
+    if (pcMiniTimer) {
+      pcMiniTimer.textContent = `Sisa Waktu: ${formattedClock}`;
+      pcMiniTimer.classList.toggle("urgent", isUrgent);
+    }
+    if (pcMiniQuota) {
+      pcMiniQuota.textContent = `Kuota: ${this.scamCount}/1`;
+    }
+
     objBanner.classList.toggle("is-alert", this.gameState === "TIME_UP_LOCKED");
     if (this.gameState === "TIME_UP_LOCKED" || this.gameState === "BOSS_REVIEW") {
       objBanner.textContent = "WAKTU HABIS! Jalan ke Ruangan Bos (kanan) & tekan [E]";
     } else if (this.scamCount >= 1) {
-      objBanner.textContent = "Kuota terpenuhi! Lanjut scam target lain atau tunggu waktu habis";
+      objBanner.textContent = "Kuota terpenuhi! Lanjut scam target lain atau klik 'Akhiri Shift'";
     } else if (this.hasOpenedPcThisShift) {
       objBanner.textContent = "Objektif: Dapatkan min. 1 Nomor ATM target lewat PC";
     } else {
@@ -400,43 +450,46 @@ export default class OfficeScene extends Phaser.Scene {
   handleInteraction() {
     if (this.activeZone === "PLAYER_DESK") {
       if (this.gameState === "TIME_UP_LOCKED") {
-        this.showToast("PC terkunci! Waktu habis, temui Bos di ruang kanan.");
+        this.showToast("PC terkunci! Waktu habis, segera temui Bos di ruang kanan.");
         return;
       }
       this.hasOpenedPcThisShift = true;
       this.initialDeskCue.setVisible(false);
       this.syncHud();
-
-      // Dispatch event for Phase 3 pcOverlay.js; fallback toast for Phase 2 check
-      const handled = window.dispatchEvent(
-        new CustomEvent("office:open-pc", { cancelable: true })
-      );
-      if (handled && !window.PC_OVERLAY_READY) {
-        this.showToast("Meja PC diakses! (Antarmuka Chat AI akan terpasang di Fase 3)");
-      }
+      window.dispatchEvent(new CustomEvent("office:open-pc", { cancelable: true }));
     } else if (this.activeZone === "BOSS_DESK") {
       if (this.gameState !== "TIME_UP_LOCKED") {
-        this.showToast("Bos: 'Kerja dulu sana! Laporan baru saya terima setelah waktu shift habis.'");
+        this.showToast(
+          this.scamCount >= 1
+            ? "Bos: 'Klik tombol Akhiri Shift di kanan atas dulu kalau mau setor laporan sekarang!'"
+            : "Bos: 'Kerja dulu di PC-mu! Laporan baru saya terima setelah waktu shift habis.'"
+        );
         return;
       }
       this.gameState = "BOSS_REVIEW";
-      const handled = window.dispatchEvent(
+      this.bossAlertIcon.setVisible(false);
+      this.bossArrowIcon.setVisible(false);
+      if (this.scamCount === 0) {
+        this.cameras.main.shake(450, 0.012);
+      }
+      window.dispatchEvent(
         new CustomEvent("office:open-boss-review", {
           cancelable: true,
-          detail: { scamCount: this.scamCount },
+          detail: {
+            scamCount: this.scamCount,
+            shiftNumber: this.shiftNumber,
+          },
         })
       );
-      if (handled && !window.BOSS_MODAL_READY) {
-        this.showToast(`Evaluasi Bos! Target berhasil: ${this.scamCount}/1 (Dialog Bos dipasang di Fase 3/4)`);
-      }
     }
   }
 
   update(_time, delta) {
     const dt = delta / 1000;
 
-    // 1. Shift Countdown Timer (runs only during active shift)
+    // 1. Shift Countdown Timer (runs in EXPLORE_OFFICE & PC_INTERFACE unless paused by Guide)
     if (
+      !this.isGuidePaused &&
       (this.gameState === "EXPLORE_OFFICE" || this.gameState === "PC_INTERFACE") &&
       this.remainingSec > 0
     ) {

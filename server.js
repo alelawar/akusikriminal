@@ -10,7 +10,119 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+const DEFAULT_FALLBACK_MODELS = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.7-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+];
+
+// Cooldown sementara (45 detik) untuk model yang baru kena 503/429 agar chat berikutnya tetap ngebut
+const MODEL_COOLDOWN_MS = 45_000;
+const modelCooldownUntil = new Map();
+
+export function buildModelChain(env = process.env) {
+  const primary = (env.GEMINI_MODEL || "").trim();
+  const customFallbacks = (env.GEMINI_FALLBACK_MODELS || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+  const rawList = [
+    ...(primary ? [primary] : []),
+    ...customFallbacks,
+    ...DEFAULT_FALLBACK_MODELS,
+  ];
+  return [...new Set(rawList)];
+}
+
+function getPrioritizedModels() {
+  const allModels = buildModelChain();
+  const now = Date.now();
+  const healthy = [];
+  const coolingDown = [];
+
+  for (const m of allModels) {
+    const until = modelCooldownUntil.get(m) || 0;
+    if (until > now) {
+      coolingDown.push(m);
+    } else {
+      if (until > 0) modelCooldownUntil.delete(m);
+      healthy.push(m);
+    }
+  }
+  return [...healthy, ...coolingDown];
+}
+
+export function isFallbackEligibleError(err) {
+  const status = Number(err?.status || err?.code || 0);
+  const msg = String(err?.message || err || "");
+  const upper = msg.toUpperCase();
+
+  // Jangan fallback kalau API key salah / akses ditolak permanen
+  if (
+    status === 401 ||
+    status === 403 ||
+    upper.includes("API_KEY_INVALID") ||
+    upper.includes("API KEY NOT VALID")
+  ) {
+    return false;
+  }
+
+  if ([404, 408, 429, 500, 502, 503, 504].includes(status)) {
+    return true;
+  }
+
+  const retryKeywords = [
+    "503",
+    "429",
+    "UNAVAILABLE",
+    "RESOURCE_EXHAUSTED",
+    "HIGH DEMAND",
+    "OVERLOADED",
+    "TRY AGAIN LATER",
+    "DEADLINE_EXCEEDED",
+    "INTERNAL",
+    "NOT_FOUND",
+    "FETCH FAILED",
+    "ECONNRESET",
+  ];
+  return retryKeywords.some((kw) => upper.includes(kw));
+}
+
+export async function generateWithModelFallback(aiClient, requestPayload, candidateModels) {
+  const models = candidateModels || getPrioritizedModels();
+  let lastError = null;
+
+  for (let i = 0; i < models.length; i++) {
+    const modelName = models[i];
+    try {
+      const response = await aiClient.models.generateContent({
+        ...requestPayload,
+        model: modelName,
+      });
+      return { response, modelUsed: modelName };
+    } catch (err) {
+      lastError = err;
+      if (!isFallbackEligibleError(err) || i === models.length - 1) {
+        throw err;
+      }
+
+      modelCooldownUntil.set(modelName, Date.now() + MODEL_COOLDOWN_MS);
+      const nextModel = models[i + 1];
+      const shortReason = String(err?.message || err).slice(0, 140);
+      console.warn(
+        `[Gemini Fallback] Model "${modelName}" terkendala (${shortReason}) -> mencoba "${nextModel}"...`
+      );
+    }
+  }
+
+  throw lastError || new Error("Seluruh model Gemini gagal dihubungi.");
+}
 
 app.use(express.json({ limit: "256kb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -84,17 +196,19 @@ app.get("/api/targets", (_req, res) => {
   res.json({ targets: getPublicTargets() });
 });
 
-// Health check ringan untuk diagnostik koneksi server & status API key
+// Health check ringan untuk diagnostik koneksi server & daftar model fallback
 app.get("/api/health", (_req, res) => {
   const hasKey = Boolean(getGeminiClient());
+  const models = buildModelChain();
   res.json({
     ok: true,
-    model: GEMINI_MODEL,
+    model: models[0],
+    fallbackModels: models,
     geminiKeyConfigured: hasKey,
   });
 });
 
-// 2. POST /api/chat — Roleplay chat dengan Gemini Structured Output
+// 2. POST /api/chat — Roleplay chat dengan Gemini Structured Output + Auto-Fallback Model
 app.post("/api/chat", async (req, res) => {
   try {
     const { targetId, message, currentTrust, history } = req.body || {};
@@ -143,8 +257,7 @@ app.post("/api/chat", async (req, res) => {
       },
     ];
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const { response, modelUsed } = await generateWithModelFallback(ai, {
       contents,
       config: {
         systemInstruction: buildSystemInstruction(target, baseTrust),
@@ -188,11 +301,12 @@ app.post("/api/chat", async (req, res) => {
       mood,
       reason: String(parsed.reason || ""),
       status,
+      modelUsed,
     });
   } catch (err) {
     console.error("[POST /api/chat] Error:", err?.message || err);
     return res.status(500).json({
-      error: "Gagal menghubungi Gemini API.",
+      error: "Seluruh model Gemini sedang sibuk atau gagal dihubungi. Coba kirim ulang sesaat lagi.",
       details: err?.message || "Unknown server error",
     });
   }
@@ -234,13 +348,20 @@ app.post("/api/verify-card", (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  const hasKey = Boolean(getGeminiClient());
-  console.log(`==================================================`);
-  console.log(` Office Scam Simulator Server running!`);
-  console.log(` URL           : http://localhost:${PORT}`);
-  console.log(` Asset Preview : http://localhost:${PORT}/asset-preview.html`);
-  console.log(` Gemini Model  : ${GEMINI_MODEL}`);
-  console.log(` API Key Ready : ${hasKey ? "YES" : "NO (isi GEMINI_API_KEY di .env)"}`);
-  console.log(`==================================================`);
-});
+// Jalankan listener hanya saat server.js dieksekusi langsung (bukan saat di-import unit test)
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isDirectRun) {
+  app.listen(PORT, () => {
+    const hasKey = Boolean(getGeminiClient());
+    const chain = buildModelChain();
+    console.log(`==================================================`);
+    console.log(` Office Scam Simulator Server running!`);
+    console.log(` URL            : http://localhost:${PORT}`);
+    console.log(` Primary Model  : ${chain[0]}`);
+    console.log(` Fallback Chain : ${chain.slice(1).join(" -> ")}`);
+    console.log(` API Key Ready  : ${hasKey ? "YES" : "NO (isi GEMINI_API_KEY di .env)"}`);
+    console.log(`==================================================`);
+  });
+}
