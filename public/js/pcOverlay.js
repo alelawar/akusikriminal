@@ -579,7 +579,7 @@ export function initOverlays() {
           `"Kerja bagus di Shift ${shiftNumber}! Kamu berhasil menyetor ${scamCount} kartu ATM target hari ini. Pertahankan performa ini di shift berikutnya!"`;
       }
       bossFooterNote.textContent = "Target akan di-reset dengan sesi baru untuk Shift berikutnya.";
-      btnBossNext.textContent = `Mulai Shift ${shiftNumber + 1} (05:00)`;
+      btnBossNext.textContent = `Mulai Shift ${shiftNumber + 1} (02:00)`;
     } else {
       bossPortrait.src = "./assets/ui/portrait_boss_angry.png";
       bossVerdictBadge.classList.add("fail");

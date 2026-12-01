@@ -60,7 +60,7 @@ export default class OfficeScene extends Phaser.Scene {
 
     this.gameState = onboardingAlreadyClosed ? "EXPLORE_OFFICE" : "ONBOARDING_BRIEFING";
     this.shiftNumber = 1;
-    this.shiftDurationSec = 300; // 05:00
+    this.shiftDurationSec = 120; // 05:00
     this.remainingSec = this.shiftDurationSec;
     this.timerAccum = 0;
     this.scamCount = 0;

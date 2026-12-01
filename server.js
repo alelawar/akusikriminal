@@ -451,3 +451,5 @@ if (isDirectRun) {
     console.log(`==================================================`);
   });
 }
+
+export default app;
