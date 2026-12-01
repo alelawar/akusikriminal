@@ -36,6 +36,7 @@
               Akhiri Shift &raquo;
             </button>
             <button id="btn-open-guide" class="retro-btn" type="button">[?] Panduan</button>
+            <button id="btn-toggle-sound" class="retro-btn" type="button" title="Toggle Suara">🔊</button>
           </div>
         </div>
 
@@ -48,8 +49,17 @@
         </div>
       </div>
 
-      <!-- Toast Notification -->
-      <div id="game-toast"></div>
+      <!-- RPG Character Dialogue Box (bergaya retro chibi portrait) -->
+      <div id="game-toast" role="status" aria-live="polite">
+        <div class="toast-avatar-frame">
+          <div id="game-toast-avatar" class="toast-avatar-sprite speaker-boss"></div>
+        </div>
+        <div class="toast-body">
+          <div id="game-toast-speaker" class="toast-speaker">Pak Bos Wijaya</div>
+          <p id="game-toast-text" class="toast-text"></p>
+          <div id="game-toast-hint" class="toast-hint">(Tutup) - E / Enter / klik</div>
+        </div>
+      </div>
 
       <!-- A. Modal Onboarding & Panduan Alur (#onboarding-modal) -->
       <div id="onboarding-modal" class="modal-backdrop">
@@ -258,6 +268,10 @@
                   <div class="boss-stat-chip">
                     <span>Target Kuota Shift</span>
                     <strong id="boss-stat-status">Minimal 1 Target</strong>
+                  </div>
+                  <div class="boss-stat-chip">
+                    <span>Sisa Waktu Shift</span>
+                    <strong id="boss-stat-time">00:00 / 05:00</strong>
                   </div>
                 </div>
               </div>

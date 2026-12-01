@@ -17,6 +17,8 @@ export const TARGETS = [
       "Ramah, bapak-bapak polos, sangat antusias kalau dengar kata 'gratis' atau 'menang undian', dan gampang terburu-buru karena takut hadiahnya hangus.",
     hook: "Yakinkan Pak Budi bahwa dia menang Undian Motor Matic dan harus memberikan 16 digit nomor kartu ATM untuk verifikasi pencairan pajak/hadiah.",
     hookSummary: "Undian Motor Matic Gratis (alasan: verifikasi pencairan hadiah/pajak)",
+    hookKeywords: ["undian", "menang", "hadiah", "motor", "matic", "kuis", "pemenang", "doorprize", "giveaway", "berhadiah"],
+    handoverLine: "Ya udah Mas, biar motornya nggak hangus, ini nomor kartu ATM saya: {card}. Tolong cepat diproses ya!",
     initialTrust: 40,
     fakeAtmNumber: "9901-4421-8832-1104",
   },
@@ -30,6 +32,8 @@ export const TARGETS = [
       "Keibuan, ramah, polos, kurang paham istilah teknis perbankan digital, dan sangat mudah tergiur diskon besar yang stoknya tinggal sedikit.",
     hook: "Bujuk Ibu Sri membeli Set Panci Emas Diskon 90% (Sisa 1 Stok Terakhir) dan minta 16 digit nomor kartu ATM untuk metode pembayaran/booking instan.",
     hookSummary: "Promo Set Panci Emas Diskon 90% Sisa 1 Stok (alasan: bayar/booking instan)",
+    hookKeywords: ["panci", "diskon", "promo", "stok", "alat dapur", "masak", "emas", "murah", "flash sale", "potongan harga"],
+    handoverLine: "Aduh Nak, Ibu nggak mau kehabisan pancinya. Ini nomor kartu ATM Ibu: {card}, tolong dikunci stoknya ya.",
     initialTrust: 45,
     fakeAtmNumber: "9902-7753-2091-6648",
   },
@@ -43,13 +47,15 @@ export const TARGETS = [
       "Gaya bicara santai anak kuliah ('kak/bang/min'), mudah panik kalau paket pesanannya bermasalah, dan cepat percaya pada admin 'Customer Service' resmi.",
     hook: "Mengaku sebagai CS Kurir/Toko Online bahwa Paket Keyboard Gaming / Voucher Game miliknya tertahan dan butuh 16 digit nomor kartu ATM untuk validasi refund atau rilis paket.",
     hookSummary: "CS Kurir: Paket Keyboard Gaming / Voucher Tertahan (alasan: validasi rilis/refund)",
+    hookKeywords: ["paket", "kurir", "keyboard", "voucher", "refund", "resi", "pengiriman", "tertahan", "customer service", "top up", "topup", "pesanan", "ekspedisi", "game"],
+    handoverLine: "Oke kak, biar paketnya cepet rilis, ini nomor kartu ATM aku: {card}. Gercep ya kak!",
     initialTrust: 35,
     fakeAtmNumber: "9903-1189-5540-3372",
   },
 ];
 
 export function getPublicTargets() {
-  return TARGETS.map(({ fakeAtmNumber, ...publicData }) => publicData);
+  return TARGETS.map(({ fakeAtmNumber, hookKeywords, handoverLine, ...publicData }) => publicData);
 }
 
 export function findTargetById(targetId) {

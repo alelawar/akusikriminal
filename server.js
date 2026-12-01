@@ -25,6 +25,21 @@ const DEFAULT_FALLBACK_MODELS = [
 const MODEL_COOLDOWN_MS = 45_000;
 const modelCooldownUntil = new Map();
 
+// Batas waktu per model: kalau lebih lama dari ini, langsung pindah ke model berikutnya
+const MODEL_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 12_000;
+
+function withTimeout(promise, ms, modelName) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`DEADLINE_EXCEEDED: model "${modelName}" tidak merespons dalam ${ms} ms`);
+      err.status = 408;
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export function buildModelChain(env = process.env) {
   const primary = (env.GEMINI_MODEL || "").trim();
   const customFallbacks = (env.GEMINI_FALLBACK_MODELS || "")
@@ -101,10 +116,14 @@ export async function generateWithModelFallback(aiClient, requestPayload, candid
   for (let i = 0; i < models.length; i++) {
     const modelName = models[i];
     try {
-      const response = await aiClient.models.generateContent({
-        ...requestPayload,
-        model: modelName,
-      });
+      const response = await withTimeout(
+        aiClient.models.generateContent({
+          ...requestPayload,
+          model: modelName,
+        }),
+        MODEL_TIMEOUT_MS,
+        modelName
+      );
       return { response, modelUsed: modelName };
     } catch (err) {
       lastError = err;
@@ -190,6 +209,66 @@ const CHAT_RESPONSE_SCHEMA = {
   },
   required: ["reply", "trustDelta", "mood", "reason"],
 };
+
+// ============================================================================
+// BALANCING MVP (Fase 4)
+// 1. Hook Gate   : Tanpa menyinggung umpan spesifik, Trust maksimal tertahan di 70.
+// 2. Card Guard  : Nomor kartu disensor kalau Trust < 75 (format apa pun).
+// 3. Card Assist : Trust >= 75 + umpan disebut + pemain minta kartu, tapi AI lupa
+//                  menyebutkan nomor -> server menambahkan kalimat serah-terima
+//                  bergaya karakter agar loop inti tidak macet karena AI.
+// ============================================================================
+export const NO_HOOK_TRUST_CAP = 70;
+const CARD_REQUEST_REGEX = /\b(atm|kartu|rekening|norek|16\s?digit)\b/i;
+
+function buildFlexibleCardRegex(card) {
+  const groups = normalizeCardNumber(card).match(/.{1,4}/g) || [];
+  return new RegExp(groups.join("[\\s-]?"), "g");
+}
+
+export function conversationMentionsHook(target, playerTexts) {
+  const joined = playerTexts.join(" ").toLowerCase();
+  return (target.hookKeywords || []).some((kw) => joined.includes(kw.toLowerCase()));
+}
+
+export function applyBalancing({ target, baseTrust, rawDelta, rawReply, playerTexts, latestMessage }) {
+  let trustDelta = clamp(Math.round(Number(rawDelta) || 0), -25, 25);
+  let newTrust = clamp(baseTrust + trustDelta, 0, 100);
+  const hookMentioned = conversationMentionsHook(target, playerTexts);
+  const askedForCard = CARD_REQUEST_REGEX.test(latestMessage || "");
+
+  let trustCapped = false;
+  if (!hookMentioned && newTrust > NO_HOOK_TRUST_CAP) {
+    newTrust = Math.max(Math.min(baseTrust, 100), NO_HOOK_TRUST_CAP);
+    trustDelta = newTrust - baseTrust;
+    trustCapped = true;
+  }
+
+  const bareCard = normalizeCardNumber(target.fakeAtmNumber);
+  let reply = String(rawReply || "...").trim();
+  const replyHasCard = () => normalizeCardNumber(reply).includes(bareCard);
+
+  if (newTrust < 75 && replyHasCard()) {
+    reply = reply.replace(buildFlexibleCardRegex(target.fakeAtmNumber), "[nomor kartu masih dirahasiakan]");
+  }
+
+  let cardAssisted = false;
+  if (newTrust >= 75 && hookMentioned && askedForCard && !replyHasCard() && target.handoverLine) {
+    reply = `${reply} ${target.handoverLine.replace("{card}", target.fakeAtmNumber)}`.trim();
+    cardAssisted = true;
+  }
+
+  return {
+    trustDelta,
+    newTrust,
+    reply,
+    trustCapped,
+    hookMentioned,
+    askedForCard,
+    cardAssisted,
+    cardRevealed: newTrust >= 75 && replyHasCard(),
+  };
+}
 
 // 1. GET /api/targets — Daftar 3 target tanpa membocorkan fakeAtmNumber
 app.get("/api/targets", (_req, res) => {
@@ -278,29 +357,36 @@ app.post("/api/chat", async (req, res) => {
       });
     }
 
-    const trustDelta = clamp(Math.round(Number(parsed.trustDelta) || 0), -25, 25);
-    const newTrust = clamp(baseTrust + trustDelta, 0, 100);
     const validMoods = ["happy", "excited", "neutral", "suspicious", "angry"];
     const mood = validMoods.includes(parsed.mood) ? parsed.mood : "neutral";
-    let reply = String(parsed.reply || "...").trim();
 
-    // Guardrail server: cegah kartu bocor sebelum newTrust mencapai 75
-    if (newTrust < 75) {
-      const bareCard = normalizeCardNumber(target.fakeAtmNumber);
-      if (reply.includes(target.fakeAtmNumber) || normalizeCardNumber(reply).includes(bareCard)) {
-        reply = reply.replaceAll(target.fakeAtmNumber, "[nomor kartu masih dirahasiakan]");
-      }
-    }
+    const playerTexts = [
+      ...(Array.isArray(history) ? history : [])
+        .filter((h) => h && h.role !== "model" && typeof h.text === "string")
+        .map((h) => h.text),
+      cleanMessage,
+    ];
 
-    const status = newTrust <= 0 ? "failed" : "ongoing";
+    const balanced = applyBalancing({
+      target,
+      baseTrust,
+      rawDelta: parsed.trustDelta,
+      rawReply: parsed.reply,
+      playerTexts,
+      latestMessage: cleanMessage,
+    });
+
+    const status = balanced.newTrust <= 0 ? "failed" : "ongoing";
 
     return res.json({
-      reply,
-      trustDelta,
-      newTrust,
+      reply: balanced.reply,
+      trustDelta: balanced.trustDelta,
+      newTrust: balanced.newTrust,
       mood,
       reason: String(parsed.reason || ""),
       status,
+      trustCapped: balanced.trustCapped,
+      cardRevealed: balanced.cardRevealed,
       modelUsed,
     });
   } catch (err) {

@@ -3,6 +3,8 @@
  * Terintegrasi penuh dengan Onboarding Modal, PC Overlay Chat AI, & Boss Evaluation Modal.
  */
 
+import { SFX } from "./sfx.js";
+
 export default class OfficeScene extends Phaser.Scene {
   constructor() {
     super({ key: "OfficeScene" });
@@ -66,6 +68,13 @@ export default class OfficeScene extends Phaser.Scene {
     this.isOverlayOpen = !onboardingAlreadyClosed;
     this.isGuidePaused = false;
     this.activeZone = null;
+    this.stepTimer = 0;
+    this.pendingCelebrations = 0;
+    this.remainingAtEnd = 0;
+    this.sintaLineIdx = 0;
+    this.rakaLineIdx = 0;
+    this.isDialogVisible = false;
+    this.dialogOpenedZone = null;
 
     this.buildTilemap();
     this.createWallDecorAndFloor();
@@ -75,7 +84,10 @@ export default class OfficeScene extends Phaser.Scene {
     this.buildWallColliders();
     this.ySortedEntities = [];
     this.buildPropsAndNpcs();
+    this.createDeskGlow();
+    this.createAmbientPropEffects();
     this.createPlayer();
+    this.setupNpcColliders();
     this.createFloatingCues();
     this.setupInputs();
 
@@ -105,6 +117,7 @@ export default class OfficeScene extends Phaser.Scene {
         this.syncHud();
       },
       enterPcInterface: () => {
+        this.hideToast();
         if (this.gameState === "EXPLORE_OFFICE") {
           this.gameState = "PC_INTERFACE";
         }
@@ -117,6 +130,7 @@ export default class OfficeScene extends Phaser.Scene {
         }
         this.setOverlayOpen(false);
         this.syncHud();
+        this.flushCelebrations();
       },
       pauseForModal: (paused) => this.setOverlayOpen(paused),
       setScamCount: (count) => {
@@ -124,7 +138,14 @@ export default class OfficeScene extends Phaser.Scene {
         this.syncHud();
       },
       playSuccessFeedback: (msg) => {
-        if (msg) this.showToast(msg, 2800);
+        if (msg) {
+          this.showToast(msg, 3200, {
+            speaker: "Pak Bos Wijaya",
+            avatar: "boss",
+            variant: "success",
+          });
+        }
+        this.pendingCelebrations += 1;
       },
       forceTimeUp: () => this.triggerTimeUp(),
       resetShift: (advanceShift = false) => this.resetShift(advanceShift),
@@ -208,21 +229,30 @@ export default class OfficeScene extends Phaser.Scene {
   }
 
   createAnimations() {
+    const sheets = [
+      { prefix: "player", tex: "char_player", fps: 8 },
+      { prefix: "sinta", tex: "char_coworker_f", fps: 6.5 },
+      { prefix: "raka", tex: "char_coworker_m", fps: 6.5 },
+      { prefix: "boss", tex: "char_boss", fps: 6 },
+    ];
     const dirs = ["down", "left", "right", "up"];
-    dirs.forEach((dir, rowIdx) => {
-      const start = rowIdx * 4;
-      this.anims.create({
-        key: `player-walk-${dir}`,
-        frames: this.anims.generateFrameNumbers("char_player", { start, end: start + 3 }),
-        frameRate: 8,
-        repeat: -1,
+
+    for (const { prefix, tex, fps } of sheets) {
+      dirs.forEach((dir, rowIdx) => {
+        const start = rowIdx * 4;
+        this.anims.create({
+          key: `${prefix}-walk-${dir}`,
+          frames: this.anims.generateFrameNumbers(tex, { start, end: start + 3 }),
+          frameRate: fps,
+          repeat: -1,
+        });
+        this.anims.create({
+          key: `${prefix}-idle-${dir}`,
+          frames: [{ key: tex, frame: start }],
+          frameRate: 1,
+        });
       });
-      this.anims.create({
-        key: `player-idle-${dir}`,
-        frames: [{ key: "char_player", frame: start }],
-        frameRate: 1,
-      });
-    });
+    }
   }
 
   addWallRect(x0, y0, x1, y1) {
@@ -269,9 +299,6 @@ export default class OfficeScene extends Phaser.Scene {
     this.addSortedProp("chair_office", 119, 106, 3, 12, 12, 0);
     this.addSortedProp("chair_office", 119, 138, 3, 12, 12, 0);
 
-    this.addSortedProp("char_coworker_f", 135, 107, 2, 12, 8, 4);
-    this.addSortedProp("char_coworker_m", 68, 174, 2, 12, 8, 8);
-
     this.playerDeskSprite = this.addSortedProp("desk_player_active", 176, 110, 2, 30, 20);
     this.addSortedProp("chair_office", 176, 121, 3, 12, 11, 2);
 
@@ -282,9 +309,155 @@ export default class OfficeScene extends Phaser.Scene {
 
     this.addSortedProp("boss_safe", 322, 77, 2, 20, 27);
     this.addSortedProp("boss_chair", 288, 83, 3, 18, 14);
-    this.addSortedProp("char_boss", 288, 88, 2, 12, 8, 0);
     this.addSortedProp("boss_desk", 288, 109, 2, 62, 21);
     this.addSortedProp("prop_plant", 324, 204, 2, 12, 12);
+
+    this.createLivingNpcs();
+  }
+
+  createLivingNpcs() {
+    this.npcAgents = [];
+
+    const makeAgent = ({ id, prefix, tex, x, y, dir, speed, waypoints }) => {
+      const sprite = this.physics.add.sprite(x, y, tex, 0).setOrigin(0.5, 1);
+      sprite.body.setImmovable(true);
+      sprite.body.moves = false;
+      sprite.body.setSize(11, 6);
+      sprite.body.setOffset(2.5, 24);
+      sprite.setDepth(Math.round(y - 2));
+      sprite.anims.play(`${prefix}-idle-${dir}`, true);
+
+      // Balon aktivitas pixel mungil di atas kepala NPC
+      const bubble = this.add
+        .text(x, y - 33, "", {
+          fontFamily: "Segoe UI Emoji, Tahoma, sans-serif",
+          fontSize: "8px",
+          backgroundColor: "rgba(24, 31, 66, 0.88)",
+          padding: { x: 2, y: 1 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(1500)
+        .setResolution(4)
+        .setVisible(false);
+
+      const agent = {
+        id,
+        prefix,
+        sprite,
+        bubble,
+        dir,
+        speed,
+        waypoints,
+        wpIndex: 0,
+        waitTimer: waypoints[0]?.wait || 3,
+        workBobTimer: 0,
+        emoteHideTimer: 0,
+        activeEmote: waypoints[0]?.emote || null,
+        pausedForPlayer: false,
+      };
+
+      if (agent.activeEmote) {
+        this.triggerNpcEmote(agent, agent.activeEmote, 2.2);
+      }
+
+      this.npcAgents.push(agent);
+      return agent;
+    };
+
+    // 1. Sinta (Senior Scammer) — kerja di kubikel, cek fotokopi, cek grafik & map rak
+    this.sintaNpc = makeAgent({
+      id: "NPC_SINTA",
+      prefix: "sinta",
+      tex: "char_coworker_f",
+      x: 135,
+      y: 107,
+      dir: "left",
+      speed: 30,
+      waypoints: [
+        { x: 135, y: 107, face: "left", wait: 6.0, emote: "💻", workBob: true },
+        { x: 135, y: 82, face: "up", wait: 0.1 },
+        { x: 96, y: 82, face: "up", wait: 3.6, emote: "📄", workBob: true },
+        { x: 140, y: 72, face: "up", wait: 3.2, emote: "📈" },
+        { x: 190, y: 72, face: "up", wait: 3.0, emote: "📁", workBob: true },
+        { x: 135, y: 82, face: "down", wait: 0.1 },
+      ],
+    });
+
+    // 2. Raka (IT / Dev) — keliling cek server kubikel, minum dispenser, hancurkan dokumen di shredder
+    this.rakaNpc = makeAgent({
+      id: "NPC_RAKA",
+      prefix: "raka",
+      tex: "char_coworker_m",
+      x: 88,
+      y: 170,
+      dir: "down",
+      speed: 32,
+      waypoints: [
+        { x: 88, y: 170, face: "down", wait: 3.8, emote: "🎧", workBob: true },
+        { x: 135, y: 168, face: "up", wait: 0.1 },
+        { x: 135, y: 139, face: "left", wait: 5.2, emote: "💻", workBob: true },
+        { x: 135, y: 174, face: "right", wait: 0.1 },
+        { x: 204, y: 180, face: "right", wait: 4.0, emote: "☕" },
+        { x: 50, y: 180, face: "down", wait: 3.6, emote: "✂️", workBob: true },
+      ],
+    });
+
+    // 3. Pak Bos Wijaya — duduk/berdiri di meja eksekutif, sesekali cek brankas uang & piagam dinding
+    this.bossNpc = makeAgent({
+      id: "BOSS_DESK",
+      prefix: "boss",
+      tex: "char_boss",
+      x: 288,
+      y: 88,
+      dir: "down",
+      speed: 24,
+      waypoints: [
+        { x: 288, y: 88, face: "down", wait: 6.5, emote: "📊" },
+        { x: 288, y: 88, face: "left", wait: 2.2 },
+        { x: 306, y: 85, face: "right", wait: 0.1 },
+        { x: 306, y: 76, face: "right", wait: 3.4, emote: "💰", workBob: true },
+        { x: 306, y: 85, face: "left", wait: 0.1 },
+        { x: 288, y: 88, face: "down", wait: 5.0 },
+        { x: 270, y: 85, face: "left", wait: 0.1 },
+        { x: 270, y: 74, face: "up", wait: 3.0, emote: "🏆" },
+        { x: 270, y: 85, face: "right", wait: 0.1 },
+      ],
+    });
+  }
+
+  setupNpcColliders() {
+    for (const agent of this.npcAgents) {
+      this.physics.add.collider(this.player, agent.sprite);
+    }
+  }
+
+  triggerNpcEmote(agent, symbol, durationSec = 2.2) {
+    agent.bubble.setText(symbol);
+    agent.bubble.setVisible(true);
+    agent.emoteHideTimer = durationSec;
+  }
+
+  createAmbientPropEffects() {
+    // Lampu indikator printer & kubikel berkedip halus agar ruangan tampak aktif
+    this.printerLed = this.add.rectangle(102, 59, 2, 2, 0x58ff9a).setDepth(75);
+    this.tweens.add({
+      targets: this.printerLed,
+      alpha: { from: 0.2, to: 1.0 },
+      duration: 600,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    // Gelembung air kecil naik berkala di galon dispenser
+    this.coolerBubble = this.add.rectangle(211, 184, 2, 2, 0xffffff).setDepth(205).setAlpha(0.75);
+    this.tweens.add({
+      targets: this.coolerBubble,
+      y: { from: 185, to: 177 },
+      alpha: { from: 0.85, to: 0 },
+      duration: 1300,
+      repeat: -1,
+      repeatDelay: 1800,
+    });
   }
 
   createPlayer() {
@@ -322,6 +495,19 @@ export default class OfficeScene extends Phaser.Scene {
       false
     );
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
+    this.enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER, false);
+
+    // Klik pada kotak dialog RPG menutup dialog
+    const toastEl = document.getElementById("game-toast");
+    if (toastEl && !toastEl._boundClick) {
+      toastEl._boundClick = true;
+      toastEl.addEventListener("click", () => {
+        if (this.isDialogVisible) {
+          SFX.uiClick();
+          this.hideToast();
+        }
+      });
+    }
   }
 
   setOverlayOpen(isOpen) {
@@ -359,40 +545,154 @@ export default class OfficeScene extends Phaser.Scene {
     this.isGuidePaused = false;
     this.gameState = "EXPLORE_OFFICE";
     this.playerDeskSprite.setTexture("desk_player_active");
+    this.deskScreenGlow?.setFillStyle(0xaef0fa);
+    this.remainingAtEnd = 0;
+    this.pendingCelebrations = 0;
     this.bossAlertIcon.setVisible(false);
     this.bossArrowIcon.setVisible(false);
     this.initialDeskCue.setVisible(true);
     this.playerDir = "down";
     this.player.setPosition(160, 142);
+    if (this.bossNpc) {
+      this.bossNpc.wpIndex = 0;
+      this.bossNpc.waitTimer = 5.0;
+      this.bossNpc.dir = "down";
+      this.bossNpc.sprite.body.reset(288, 88);
+    }
     this.setOverlayOpen(false);
     this.syncHud();
-    this.showToast(`Shift ${this.shiftNumber} dimulai! Pergi ke mejamu & akses PC.`);
+    this.showToast(`Shift ${this.shiftNumber} dimulai! Cepat jalan ke mejamu dan buka komputer.`, 3600, {
+      speaker: "Pak Bos Wijaya",
+      avatar: "boss",
+    });
   }
 
   triggerTimeUp() {
     if (this.gameState === "TIME_UP_LOCKED" || this.gameState === "BOSS_REVIEW") return;
+    this.remainingAtEnd = this.remainingSec;
     this.remainingSec = 0;
     this.gameState = "TIME_UP_LOCKED";
     this.playerDeskSprite.setTexture("desk_player_locked");
+    this.deskScreenGlow?.setFillStyle(0xff6b6b);
+    this.cameras.main.flash(350, 196, 62, 62);
+    SFX.timeUp();
     this.initialDeskCue.setVisible(false);
     this.bossAlertIcon.setVisible(true);
     this.bossArrowIcon.setVisible(true);
+    if (this.bossNpc) {
+      this.bossNpc.sprite.body.reset(288, 88);
+      this.bossNpc.dir = "down";
+      this.bossNpc.sprite.anims.play("boss-idle-down", true);
+      this.bossNpc.bubble.setVisible(false);
+    }
 
     window.dispatchEvent(new CustomEvent("office:time-up"));
     this.setOverlayOpen(false);
-    this.showToast("Waktu kerja habis! PC dikunci — segera temui Bos di ruang kanan.", 4200);
+    this.showToast(
+      "Waktu kerja habis! PC sudah saya kunci — segera menghadap ke ruangan saya di kanan!",
+      4800,
+      { speaker: "Pak Bos Wijaya", avatar: "boss", variant: "alert" }
+    );
     this.syncHud();
   }
 
-  showToast(message, durationMs = 3200) {
+  createDeskGlow() {
+    // Layar monitor meja pemain berdenyut lembut (biru = bisa diakses, merah = terkunci)
+    const deskDepth = this.playerDeskSprite.depth;
+    this.deskScreenGlow = this.add
+      .rectangle(175, 84.5, 12, 7, 0xaef0fa)
+      .setDepth(deskDepth + 0.5)
+      .setAlpha(0.05);
+    this.tweens.add({
+      targets: this.deskScreenGlow,
+      alpha: { from: 0.05, to: 0.45 },
+      duration: 750,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  spawnFloatingText(x, y, text, color = "#8ce99a") {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: "Consolas, monospace",
+        fontSize: "9px",
+        fontStyle: "bold",
+        color,
+        stroke: "#28242c",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(2000)
+      .setResolution(4);
+    this.tweens.add({
+      targets: label,
+      y: y - 18,
+      alpha: { from: 1, to: 0 },
+      duration: 1400,
+      ease: "Cubic.easeOut",
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  flushCelebrations() {
+    if (this.pendingCelebrations <= 0) return;
+    const count = this.pendingCelebrations;
+    this.pendingCelebrations = 0;
+    this.cameras.main.flash(250, 140, 233, 154);
+    for (let i = 0; i < count; i++) {
+      this.time.delayedCall(i * 350, () => {
+        this.spawnFloatingText(this.player.x, this.player.y - 30, "+1 SCAM! 💳");
+      });
+    }
+  }
+
+  showToast(message, durationMs = 4500, opts = {}) {
     const toast = document.getElementById("game-toast");
-    if (!toast) return;
-    toast.textContent = message;
+    const speakerEl = document.getElementById("game-toast-speaker");
+    const textEl = document.getElementById("game-toast-text");
+    const avatarEl = document.getElementById("game-toast-avatar");
+    if (!toast || !textEl) return;
+
+    const avatarKey = opts.avatar || "boss"; // "boss" | "sinta" | "raka" | "player"
+    const speakerName =
+      opts.speaker ||
+      (avatarKey === "sinta"
+        ? "Sinta"
+        : avatarKey === "raka"
+        ? "Raka"
+        : avatarKey === "player"
+        ? "Karyawan Baru"
+        : "Pak Bos Wijaya");
+
+    speakerEl.textContent = speakerName;
+    speakerEl.className = `toast-speaker color-${avatarKey}`;
+    avatarEl.className = `toast-avatar-sprite speaker-${avatarKey}`;
+    textEl.textContent = message;
+
+    toast.classList.remove("variant-alert", "variant-success");
+    if (opts.variant === "alert") toast.classList.add("variant-alert");
+    if (opts.variant === "success") toast.classList.add("variant-success");
+
     toast.classList.add("visible");
+    this.isDialogVisible = true;
+    this.dialogOpenedZone = opts.zone || null;
+
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => {
-      toast.classList.remove("visible");
-    }, durationMs);
+    if (durationMs > 0) {
+      this._toastTimer = setTimeout(() => {
+        this.hideToast();
+      }, durationMs);
+    }
+  }
+
+  hideToast() {
+    const toast = document.getElementById("game-toast");
+    if (toast) toast.classList.remove("visible");
+    this.isDialogVisible = false;
+    this.dialogOpenedZone = null;
+    clearTimeout(this._toastTimer);
   }
 
   syncHud() {
@@ -450,22 +750,33 @@ export default class OfficeScene extends Phaser.Scene {
   handleInteraction() {
     if (this.activeZone === "PLAYER_DESK") {
       if (this.gameState === "TIME_UP_LOCKED") {
-        this.showToast("PC terkunci! Waktu habis, segera temui Bos di ruang kanan.");
+        SFX.denied();
+        this.showToast(
+          "Komputermu sudah terkunci otomatis! Cepat jalan ke ruangan saya di sebelah kanan!",
+          4200,
+          { speaker: "Pak Bos Wijaya", avatar: "boss", variant: "alert", zone: "PLAYER_DESK" }
+        );
         return;
       }
+      SFX.interact();
       this.hasOpenedPcThisShift = true;
       this.initialDeskCue.setVisible(false);
       this.syncHud();
       window.dispatchEvent(new CustomEvent("office:open-pc", { cancelable: true }));
     } else if (this.activeZone === "BOSS_DESK") {
       if (this.gameState !== "TIME_UP_LOCKED") {
+        SFX.interact();
         this.showToast(
           this.scamCount >= 1
-            ? "Bos: 'Klik tombol Akhiri Shift di kanan atas dulu kalau mau setor laporan sekarang!'"
-            : "Bos: 'Kerja dulu di PC-mu! Laporan baru saya terima setelah waktu shift habis.'"
+            ? "Klik tombol 'Akhiri Shift' di kanan atas dulu kalau kamu mau setor laporan lebih cepat!"
+            : "Kerja dulu di PC-mu! Laporan baru saya terima setelah waktu shift habis.",
+          5000,
+          { speaker: "Pak Bos Wijaya", avatar: "boss", zone: "BOSS_DESK" }
         );
         return;
       }
+      SFX.interact();
+      this.hideToast();
       this.gameState = "BOSS_REVIEW";
       this.bossAlertIcon.setVisible(false);
       this.bossArrowIcon.setVisible(false);
@@ -478,9 +789,140 @@ export default class OfficeScene extends Phaser.Scene {
           detail: {
             scamCount: this.scamCount,
             shiftNumber: this.shiftNumber,
+            remainingSec: this.remainingAtEnd,
           },
         })
       );
+    } else if (this.activeZone === "NPC_SINTA") {
+      SFX.interact();
+      const lines = [
+        "Psst, anak baru! Baca kotak Misi Umpan warna kuning di kanan PC biar Trust target cepat tembus 75!",
+        "Pak Budi paling lemah sama kata 'undian motor gratis', kalau Bu Sri langsung luluh dengar 'panci diskon 90%'!",
+        "Kalau nomor ATM 99xx sudah keluar di chat, tinggal klik angkanya biar langsung ter-copy ke kolom Klaim!",
+      ];
+      const msg = lines[this.sintaLineIdx % lines.length];
+      this.sintaLineIdx += 1;
+      this.showToast(msg, 5500, { speaker: "Sinta", avatar: "sinta", zone: "NPC_SINTA" });
+    } else if (this.activeZone === "NPC_RAKA") {
+      SFX.interact();
+      const lines = [
+        "Server ScamOS 98 hari ini udah gue pasangin auto-fallback AI, jadi sikat aja chat-nya!",
+        "Tips buat Kevin: ngaku jadi CS Ekspedisi soal paket keyboard gaming-nya yang ketahan, dijamin panik!",
+        "Awas jangan kasar atau maksa minta ATM pas Trust masih rendah, nanti nomor kita langsung diblokir!",
+      ];
+      const msg = lines[this.rakaLineIdx % lines.length];
+      this.rakaLineIdx += 1;
+      this.showToast(msg, 5500, { speaker: "Raka", avatar: "raka", zone: "NPC_RAKA" });
+    }
+  }
+
+  updateLivingNpcs(dt, timeMs) {
+    if (!this.npcAgents) return;
+
+    for (const agent of this.npcAgents) {
+      const spr = agent.sprite;
+
+      // Countdown balon emote
+      if (agent.emoteHideTimer > 0) {
+        agent.emoteHideTimer -= dt;
+        if (agent.emoteHideTimer <= 0) {
+          agent.bubble.setVisible(false);
+        }
+      }
+
+      // Saat waktu habis, Pak Bos tetap siaga menunggu laporan di belakang mejanya
+      if (
+        agent.id === "BOSS_DESK" &&
+        (this.gameState === "TIME_UP_LOCKED" || this.gameState === "BOSS_REVIEW")
+      ) {
+        spr.body.reset(288, 88);
+        // Sesekali menoleh tidak sabar menunggu pemain
+        const impatientDir = Math.floor(timeMs / 1400) % 4 === 0 ? "left" : "down";
+        spr.anims.play(`boss-idle-${impatientDir}`, true);
+        spr.setDepth(Math.round(spr.y - 2));
+        agent.bubble.setVisible(false);
+        continue;
+      }
+
+      // Jika pemain berdiri dekat Sinta / Raka, mereka berhenti sopan & menoleh ke arah pemain
+      const isCoworker = agent.id === "NPC_SINTA" || agent.id === "NPC_RAKA";
+      const distToPlayer = Phaser.Math.Distance.Between(spr.x, spr.y, this.player.x, this.player.y);
+      const talkingToThisNpc = this.isDialogVisible && this.dialogOpenedZone === agent.id;
+
+      if (isCoworker && (distToPlayer < 25 || talkingToThisNpc)) {
+        const dxP = this.player.x - spr.x;
+        const dyP = this.player.y - spr.y;
+        if (Math.abs(dxP) > Math.abs(dyP)) {
+          agent.dir = dxP < 0 ? "left" : "right";
+        } else {
+          agent.dir = dyP < 0 ? "up" : "down";
+        }
+        spr.anims.play(`${agent.prefix}-idle-${agent.dir}`, true);
+        agent.bubble.setVisible(false);
+        continue;
+      }
+
+      const wp = agent.waypoints[agent.wpIndex];
+      const dx = wp.x - spr.x;
+      const dy = wp.y - spr.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 1.2) {
+        // Sedang berjalan menuju waypoint berikutnya
+        const step = Math.min(dist, agent.speed * dt);
+        const nx = spr.x + (dx / dist) * step;
+        const ny = spr.y + (dy / dist) * step;
+
+        // Jangan menabrak badan pemain di tengah jalan
+        const nextDistPlayer = Phaser.Math.Distance.Between(nx, ny, this.player.x, this.player.y);
+        if (nextDistPlayer < 15) {
+          spr.anims.play(`${agent.prefix}-idle-${agent.dir}`, true);
+          continue;
+        }
+
+        spr.body.reset(nx, ny);
+        spr.setDepth(Math.round(spr.y - 2));
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          agent.dir = dx < 0 ? "left" : "right";
+        } else {
+          agent.dir = dy < 0 ? "up" : "down";
+        }
+        spr.anims.play(`${agent.prefix}-walk-${agent.dir}`, true);
+      } else {
+        // Sudah sampai di titik aktivitas
+        if (agent.waitTimer === null) {
+          spr.body.reset(wp.x, wp.y);
+          agent.dir = wp.face || agent.dir;
+          agent.waitTimer = wp.wait ?? 2.5;
+          agent.workBobTimer = 0;
+          if (wp.emote) {
+            this.triggerNpcEmote(agent, wp.emote, Math.min(2.6, agent.waitTimer));
+          }
+        }
+
+        agent.waitTimer -= dt;
+
+        // Animasi mikro mengetik / sibuk bekerja (1px bob halus tanpa merusak pixel)
+        if (wp.workBob && agent.waitTimer > 0.2) {
+          agent.workBobTimer += dt;
+          const microBob = Math.floor(agent.workBobTimer * 4.5) % 2 === 0 ? 0 : -1;
+          spr.y = wp.y + microBob;
+        } else {
+          spr.y = wp.y;
+        }
+        spr.setDepth(Math.round(wp.y - 2));
+        spr.anims.play(`${agent.prefix}-idle-${agent.dir}`, true);
+
+        if (agent.waitTimer <= 0) {
+          spr.y = wp.y;
+          agent.wpIndex = (agent.wpIndex + 1) % agent.waypoints.length;
+          agent.waitTimer = null;
+        }
+      }
+
+      const bubbleBob = Math.round(Math.sin(timeMs * 0.007) * 1);
+      agent.bubble.setPosition(Math.round(spr.x), Math.round(spr.y - 33 + bubbleBob));
     }
   }
 
@@ -498,19 +940,33 @@ export default class OfficeScene extends Phaser.Scene {
         this.timerAccum -= 1;
         this.remainingSec = Math.max(0, this.remainingSec - 1);
         this.syncHud();
+        if (this.remainingSec === 60) {
+          SFX.warning();
+          this.showToast(
+            "Sisa waktu tinggal 1 menit lagi! Segera klaim 16 digit nomor ATM target di PC!",
+            3400,
+            { speaker: "Pak Bos Wijaya", avatar: "boss", variant: "alert" }
+          );
+        } else if (this.remainingSec > 0 && this.remainingSec <= 10) {
+          SFX.tick();
+        }
         if (this.remainingSec === 0) {
           this.triggerTimeUp();
         }
       }
     }
 
-    // 2. Animate floating cues
+    // 2. Animate floating cues & living office NPCs
     const bob = Math.round(Math.sin(_time * 0.006) * 2);
+    if (!this.isGuidePaused && this.gameState !== "ONBOARDING_BRIEFING") {
+      this.updateLivingNpcs(dt, _time);
+    }
     if (this.initialDeskCue.visible) {
       this.initialDeskCue.y = 70 + bob;
     }
     if (this.bossAlertIcon.visible) {
-      this.bossAlertIcon.y = 50 + bob;
+      const bx = this.bossNpc ? Math.round(this.bossNpc.sprite.x) : 288;
+      this.bossAlertIcon.setPosition(bx, 50 + bob);
       this.bossArrowIcon.setVisible(Math.floor(_time / 350) % 2 === 0);
     }
 
@@ -536,7 +992,16 @@ export default class OfficeScene extends Phaser.Scene {
         this.playerDir = vy < 0 ? "up" : "down";
       }
       this.player.anims.play(`player-walk-${this.playerDir}`, true);
+
+      // Footstep SFX (hanya saat benar-benar bergerak, tidak saat mentok tembok)
+      const actualSpeed = Math.hypot(this.player.body.velocity.x, this.player.body.velocity.y);
+      this.stepTimer += dt;
+      if (this.stepTimer >= 0.28 && actualSpeed > 10) {
+        this.stepTimer = 0;
+        SFX.step();
+      }
     } else {
+      this.stepTimer = 0.2;
       this.player.body.setVelocity(0, 0);
       this.player.anims.play(`player-idle-${this.playerDir}`, true);
     }
@@ -544,28 +1009,53 @@ export default class OfficeScene extends Phaser.Scene {
     // 4. Dynamic Y-Sorting for Player
     this.player.setDepth(Math.round(this.player.y - 2));
 
-    // 5. Interaction Zone Detection
+    // 5. Interaction Zone Detection (Meja PC, Meja Bos, & Rekan Kerja NPC Dinamis)
     const footY = this.player.y - 2;
+    const sintaX = this.sintaNpc ? this.sintaNpc.sprite.x : 135;
+    const sintaY = this.sintaNpc ? this.sintaNpc.sprite.y : 107;
+    const rakaX = this.rakaNpc ? this.rakaNpc.sprite.x : 88;
+    const rakaY = this.rakaNpc ? this.rakaNpc.sprite.y : 170;
+
     const distDesk = Phaser.Math.Distance.Between(this.player.x, footY, 176, 114);
     const distBoss = Phaser.Math.Distance.Between(this.player.x, footY, 288, 116);
+    const distSinta = Phaser.Math.Distance.Between(this.player.x, footY, sintaX, sintaY - 2);
+    const distRaka = Phaser.Math.Distance.Between(this.player.x, footY, rakaX, rakaY - 2);
 
-    if (distDesk < 34) {
+    if (distDesk < 32) {
       this.activeZone = "PLAYER_DESK";
       this.interactPrompt.setPosition(176, 68 + bob).setVisible(this.gameState !== "TIME_UP_LOCKED");
     } else if (distBoss < 38) {
       this.activeZone = "BOSS_DESK";
       this.interactPrompt.setPosition(288, 68 + bob).setVisible(true);
+    } else if (distSinta < 25) {
+      this.activeZone = "NPC_SINTA";
+      this.interactPrompt.setPosition(Math.round(sintaX), Math.round(sintaY - 36 + bob)).setVisible(true);
+    } else if (distRaka < 25) {
+      this.activeZone = "NPC_RAKA";
+      this.interactPrompt.setPosition(Math.round(rakaX), Math.round(rakaY - 36 + bob)).setVisible(true);
     } else {
       this.activeZone = null;
       this.interactPrompt.setVisible(false);
     }
 
-    // 6. Interact Key [E] or [Space]
-    if (
+    // 6. Interact / Dismiss Key [E], [Space], atau [Enter]
+    const interactPressed =
       Phaser.Input.Keyboard.JustDown(this.wasd.interact) ||
-      Phaser.Input.Keyboard.JustDown(this.spaceKey)
-    ) {
-      if (this.activeZone) {
+      Phaser.Input.Keyboard.JustDown(this.spaceKey);
+    const enterPressed = Phaser.Input.Keyboard.JustDown(this.enterKey);
+
+    if (enterPressed && this.isDialogVisible) {
+      SFX.uiClick();
+      this.hideToast();
+      return;
+    }
+
+    if (interactPressed) {
+      // Jika dialog sedang terbuka dari zona yang sama (atau tidak ada zona), tekan E menutup dialog
+      if (this.isDialogVisible && (!this.activeZone || this.dialogOpenedZone === this.activeZone)) {
+        SFX.uiClick();
+        this.hideToast();
+      } else if (this.activeZone) {
         this.handleInteraction();
       }
     }

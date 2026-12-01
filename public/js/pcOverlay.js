@@ -6,6 +6,8 @@
  * - POST /api/verify-card
  */
 
+import { SFX } from "./sfx.js";
+
 const MOOD_LABELS = {
   happy: "😊 Senang",
   excited: "🤩 Antusias",
@@ -85,6 +87,26 @@ export function initOverlays() {
   let activeTargetId = null;
   let hintDismissed = false;
   let lastBossOutcomeSuccess = false;
+
+  const claimBoxEl = document.querySelector(".claim-box");
+  const pcWindowEl = document.querySelector(".pc-desktop-window");
+
+  function highlightClaimBox() {
+    if (!claimBoxEl) return;
+    claimBoxEl.classList.remove("attention");
+    void claimBoxEl.offsetWidth; // restart CSS animation
+    claimBoxEl.classList.add("attention");
+    setTimeout(() => claimBoxEl.classList.remove("attention"), 2600);
+  }
+
+  function flashPcWindow(variant) {
+    if (!pcWindowEl) return;
+    const cls = variant === "success" ? "flash-success" : "flash-error";
+    pcWindowEl.classList.remove("flash-success", "flash-error");
+    void pcWindowEl.offsetWidth;
+    pcWindowEl.classList.add(cls);
+    setTimeout(() => pcWindowEl.classList.remove(cls), 700);
+  }
 
   // Prevent keyboard events inside inputs from bubbling to Phaser
   [chatInput, atmInput].forEach((inputEl) => {
@@ -178,6 +200,7 @@ export function initOverlays() {
         </div>
       `;
       btn.addEventListener("click", () => {
+        if (activeTargetId !== t.id) SFX.uiClick();
         activeTargetId = t.id;
         atmInput.value = "";
         renderAllPc();
@@ -211,6 +234,10 @@ export function initOverlays() {
     } else {
       trustBarFill.classList.add("level-high");
     }
+    trustBarFill.parentElement.classList.toggle(
+      "is-ready",
+      st.trust >= 75 && st.status === "ongoing"
+    );
 
     if (st.lastDelta !== null && st.lastDelta !== 0) {
       trustDeltaBadge.classList.remove("hidden", "up", "down");
@@ -239,7 +266,9 @@ export function initOverlays() {
       for (const msg of st.history) {
         const bubble = document.createElement("div");
         if (msg.role === "system") {
-          bubble.className = `chat-bubble system ${msg.variant === "success" ? "success" : ""}`;
+          const variantCls =
+            msg.variant === "success" ? "success" : msg.variant === "hint" ? "hint" : "";
+          bubble.className = `chat-bubble system ${variantCls}`;
           bubble.textContent = msg.text;
         } else {
           bubble.className = `chat-bubble ${msg.role}`;
@@ -315,6 +344,7 @@ export function initOverlays() {
 
     st.history.push({ role: "user", text });
     st.pending = true;
+    SFX.send();
     chatInput.value = "";
     renderAllPc();
 
@@ -335,13 +365,45 @@ export function initOverlays() {
         throw new Error(data.error || `Gagal menghubungi AI (HTTP ${res.status})`);
       }
 
+      const prevTrust = st.trust;
       st.trust = typeof data.newTrust === "number" ? data.newTrust : st.trust;
       st.lastDelta = typeof data.trustDelta === "number" ? data.trustDelta : 0;
       st.mood = data.mood || "neutral";
       st.history.push({ role: "model", text: data.reply || "..." });
 
+      SFX.receive();
+      if (st.lastDelta > 0) {
+        setTimeout(() => SFX.trustUp(), 140);
+      } else if (st.lastDelta < 0) {
+        setTimeout(() => SFX.trustDown(), 140);
+      }
+      if (prevTrust < 75 && st.trust >= 75) {
+        setTimeout(() => SFX.thresholdReached(), 320);
+      }
+
+      if (data.trustCapped && !st.capHintShown) {
+        st.capHintShown = true;
+        st.history.push({
+          role: "system",
+          variant: "hint",
+          text: "💡 Trust tertahan di 70! Target belum mendengar Misi Umpan-nya. Singgung umpan di Dossier kanan agar Trust bisa tembus 75.",
+        });
+      }
+
+      if (data.cardRevealed && !st.cardRevealed) {
+        st.cardRevealed = true;
+        st.history.push({
+          role: "system",
+          variant: "success",
+          text: "💳 Target mengirim nomor ATM! Klik nomor kuning di chat untuk menyalin ke kolom Klaim, lalu tekan SUBMIT.",
+        });
+        highlightClaimBox();
+      }
+
       if (data.status === "failed" || st.trust <= 0) {
         st.status = "failed";
+        SFX.blocked();
+        flashPcWindow("error");
         st.history.push({
           role: "system",
           variant: "error",
@@ -405,6 +467,8 @@ export function initOverlays() {
           text: "SCAM BERHASIL DIKLAIM! Kuota shift bertambah +1.",
         });
         atmInput.value = "";
+        SFX.claimSuccess();
+        flashPcWindow("success");
         window.OfficeGameBridge?.playSuccessFeedback?.(
           `Mantap! Kartu ATM berhasil diklaim!`
         );
@@ -413,6 +477,8 @@ export function initOverlays() {
           type: "error",
           text: `✕ ${data.message || "Nomor ATM tidak cocok!"}`,
         };
+        SFX.claimError();
+        flashPcWindow("error");
       }
     } catch (err) {
       st.claimFeedback = {
@@ -427,6 +493,7 @@ export function initOverlays() {
   // --- Open / Close PC Overlay ---
   function openPcOverlay() {
     pcOverlay.classList.remove("hidden");
+    SFX.pcOpen();
     if (!hintDismissed) {
       hintBanner.classList.remove("hidden");
     }
@@ -441,6 +508,7 @@ export function initOverlays() {
   function closePcOverlay() {
     if (pcOverlay.classList.contains("hidden")) return;
     pcOverlay.classList.add("hidden");
+    SFX.pcClose();
     window.OfficeGameBridge?.exitPcInterface?.();
   }
 
@@ -487,6 +555,13 @@ export function initOverlays() {
     const totalTargets = targets.length || 3;
 
     lastBossOutcomeSuccess = scamCount >= 1;
+    const remainingSec = Math.max(0, Number(e.detail?.remainingSec) || 0);
+    const bossStatTime = document.getElementById("boss-stat-time");
+    if (bossStatTime) {
+      const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+      const ss = String(remainingSec % 60).padStart(2, "0");
+      bossStatTime.textContent = remainingSec > 0 ? `${mm}:${ss} (Lapor Lebih Awal)` : "00:00 / 05:00";
+    }
     bossStatScammed.textContent = `${scamCount} / ${totalTargets} Target`;
 
     bossVerdictBadge.classList.remove("pass", "fail");
@@ -517,6 +592,12 @@ export function initOverlays() {
     }
 
     bossModal.classList.remove("hidden");
+    bossModal.querySelector(".boss-review-window")?.classList.toggle("is-angry", !lastBossOutcomeSuccess);
+    if (lastBossOutcomeSuccess) {
+      SFX.bossHappy();
+    } else {
+      SFX.bossAngry();
+    }
     window.OfficeGameBridge?.pauseForModal?.(true);
   });
 
